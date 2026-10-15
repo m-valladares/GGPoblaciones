@@ -1,6 +1,6 @@
 # Genética y Genómica de Poblaciones
 
-## Dr. Moisés A. Valladares, Dra. Pamela Morales, MSc. Paulo S. Zepeda
+## Dr. Moisés A. Valladares, Dra. Pamela Morales, Dr. Paulo S. Zepeda, MSc. Gabriela Narváez
 
 ### Fechas: lunes 14 al sábado 19 de diciembre de 2026 (6 días)
 ### Horario: 9:30 – 18:00

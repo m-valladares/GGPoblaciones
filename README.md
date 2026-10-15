@@ -4,6 +4,9 @@
 
 ### Fechas: lunes 14 al sábado 19 de diciembre de 2026 (6 días)
 ### Horario: 9:30 – 18:00
+## Modalidad: Este curso será realizado de manera presencial.
+### La asistencia a todas las actividades del curso es obligatoria, incluidas las sesiones teóricas y los talleres prácticos.
+
 ### Lugar: Universidad del Bío-Bío (UBB), sede Chillán. Las actividades se realizarán en dependencias del Campus Fernando May [Google Maps](https://maps.app.goo.gl/qzuYaDmvs4o8JfNB6) y del Centro de Extensión UBB [Google Maps](https://maps.app.goo.gl/xMyX7q7uzYFXyUTa7).
 #### Plano Campus Fernando May y ubicación de la Sala Alberto Veloso (Actualizar):
 

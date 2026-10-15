@@ -1,6 +1,6 @@
 # Genética y Genómica de Poblaciones
 
-## Dr. Moisés A. Valladares, Dra. Pamela Morales, MSc. Paulo S. Zepeda
+## Dr. Moisés A. Valladares, Dra. Pamela Morales, Dr. Paulo S. Zepeda, MSc. Gabriela Narváez
 
 ## Participantes – Enero 2026
 

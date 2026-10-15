@@ -1,24 +1,10 @@
 # Genética y Genómica de Poblaciones
 
-## Dr. Moisés A. Valladares, Dra. Pamela Morales, Dr. Paulo S. Zepeda, MSc. Gabriela Narváez
-
-## Participantes – Enero 2026
-
-Para esta versión del curso fueron seleccionados 22 participantes, a partir de un número elevado de postulaciones recibidas. El grupo final se caracterizó por su diversidad académica, incluyendo estudiantes y jóvenes investigadores/as provenientes de distintas líneas de investigación dentro de la biología evolutiva, genética y genómica.
-
-Los/as participantes pertenecieron a diversas instituciones de Chile, incluyendo (en orden alfabético): PUC, PUCV, UACh, UBB, UChile, UdeC, ULagos, UNAB, USACH, UTal y UV, así como a universidades de Sudamérica, específicamente la UdelaR (Uruguay) y la UFRGS (Brasil).
-
-Esta diversidad institucional y temática enriqueció significativamente las discusiones y el desarrollo del curso.
-
-<p align="center">
-  <img src="Images/Foto_Curso.jpg" alt="Participantes Enero 2026">
-</p>
-
+## Dr. Moisés A. Valladares, Dra. Pamela Morales, MSc. Paulo S. Zepeda
 ---
-### Fechas: lunes 12 al sábado 17 de enero de 2026 (6 días)
-### Horario: 9:30 – 17:30
-### Lugar: Sala Alberto Veloso, Facultad de Ciencias, Universidad de Chile
-#### Link de [Google Maps](https://maps.app.goo.gl/tbFGmuPNUwphpwpx9) con la ubicación del Campus Juan Gómez Millas.
+### Fechas: lunes 14 al sábado 19 de diciembre de 2026 (6 días)
+### Horario: 9:30 – 18:00
+### Lugar: Universidad del Bío-Bío (UBB), sede Chillán. Las actividades se realizarán en dependencias del Campus Fernando May [Google Maps](https://maps.app.goo.gl/qzuYaDmvs4o8JfNB6) y del Centro de Extensión UBB [Google Maps](https://maps.app.goo.gl/xMyX7q7uzYFXyUTa7).
 #### Plano Campus JGM y ubicación de la Sala Alberto Veloso:
 
 <p align="center">
@@ -27,9 +13,8 @@ Esta diversidad institucional y temática enriqueció significativamente las dis
 
 ## Objetivos del curso
 
-El curso tiene como objetivo que las/os participantes adquieran conocimientos teóricos y prácticos en los principales métodos de la genética y genómica de poblaciones, comprendiendo su aplicación en el estudio de procesos evolutivos, ecológicos y de conservación. Está dirigido a estudiantes de pregrado avanzado, postgrado (magíster y doctorado) y personas dedicadas a la investigación en biología, bioinformática y disciplinas afines interesadas en el uso de secuenciación de genomas completos (whole genome sequencing, WGS).
-
-Esta versión del curso pone especial énfasis en aproximaciones aplicadas a la genómica de la invasión, aunque también se abordarán ejemplos de especies nativas. Cada jornada combinará sesiones teóricas y talleres prácticos. Las sesiones prácticas se desarrollarán con el apoyo del Laboratorio Nacional de Computación de Alto Rendimiento ([NLHPC](https://www.nlhpc.cl/)), utilizando el supercomputador Guacolda-Leftraru Epu, que permitirá a las y los participantes ejecutar análisis en un entorno HPC.
+El curso tiene como objetivo que las y los participantes adquieran conocimientos teóricos y prácticos sobre los principales métodos de la genética y genómica de poblaciones y sus aplicaciones al estudio de procesos evolutivos, ecológicos y de conservación. Está dirigido a estudiantes de pregrado avanzado, postgrado (magíster y doctorado) y personas dedicadas a la investigación en biología, bioinformática y disciplinas afines, interesadas en el análisis de datos de secuenciación de genomas completos (whole genome sequencing, WGS) y de técnicas de representación reducida del genoma.
+En su tercera edición, el curso incluirá ejemplos de animales y plantas, abordando aplicaciones de la genómica al estudio de invasiones biológicas y de procesos evolutivos en especies nativas. Se trabajará tanto con variación genómica entre poblaciones como entre especies cercanas, explorando procesos de diversificación, adaptación y especiación. Cada jornada combinará sesiones teóricas y talleres prácticos. Las sesiones prácticas se desarrollarán con el apoyo del Laboratorio Nacional de Computación de Alto Rendimiento ([NLHPC](https://www.nlhpc.cl/)), utilizando el supercomputador Guacolda-Leftraru Epu, que permitirá a las y los participantes ejecutar análisis en un entorno HPC.
 
 ## Repositorios del curso
 
@@ -39,5 +24,4 @@ Ambos repositorios estarán disponibles una vez finalizado el curso, tiempo en e
 
 ## Agradecimientos
 
-Este curso es financiado por el Proyecto Anillo de Investigación en Insectos Plagas y Cambio Climático ([PIC²](https://www.anillopic2.cl/)) – ANID ATE230025 y patrocinado por la Sociedad Chilena de Evolución ([SOCEVOL](https://www.socevol.cl/)).
-
+Este curso es financiado por el proyecto ANID Subvención a la Instalación en la Academia, Convocatoria 2025 (ANID-SIA 85250178), ANID - Vinculación Internacional - FOVI250067, y patrocinado por la Sociedad Chilena de Evolución ([SOCEVOL](https://www.socevol.cl/)).

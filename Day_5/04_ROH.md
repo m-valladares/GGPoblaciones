@@ -6,6 +6,11 @@
 1. Inferir la historia demográfica reciente (cuellos de botella frente a estabilidad) calculando segmentos de homocigosis continuos en el genoma.
 2. Usar la anotación funcional (SnpEff) para estimar la **carga genética** y preguntar: ¿las variantes deletéreas en homocigosis se concentran dentro de los ROH?
 
+> **Cómo leer este práctico**
+> - Los bloques que dicen `bash` son **comandos**: se copian y se pegan en la terminal.
+> - Los bloques que dicen `text` son **salidas de ejemplo** o fragmentos de archivos: **no se copian**, son para comparar con lo que les salga a ustedes.
+> - Cada bloque que genera archivos parte con `cd ~/Day03_ROH/Resultados`. Todo lo que producimos queda en `Resultados/`. La carpeta `Data/` es del instructor y es de **solo lectura**.
+
  ---
 
 ## ¿Qué es un ROH?
@@ -19,21 +24,38 @@ Un ROH (*Run of Homozygosity*) es un tramo largo de ADN donde las dos copias del
 
 ### ¿Cuánto tiempo representa un ROH?
 
-Si el ancestro común vivió hace g generaciones, el segmento pasó por 2g meiosis (g por el lado del padre y g por el de la madre). En cada meiosis, la recombinación lo puede cortar, así que su largo esperado es:
+> **Recuadro: ¿qué es un Morgan?**
+> El Morgan (M) es la unidad de **distancia genética**, no física. Dos puntos están a **1 centiMorgan (cM)** si, en cada meiosis, hay un 1 % de probabilidad de que ocurra un entrecruzamiento entre ellos. Un Morgan (100 cM) es la distancia en la que se espera, en promedio, un entrecruzamiento por meiosis.
+> Para pasar de distancia genética a física necesitamos la **tasa de recombinación** del organismo. En rata es de ~0,6 cM por megabase (Mb), es decir, 1 cM ≈ 1,7 Mb.
 
-```latex
+Si el ancestro común vivió hace *g* generaciones, el segmento pasó por *2g* meiosis (*g* por el lado del padre y *g* por el de la madre). En cada meiosis, la recombinación lo puede cortar, así que su largo esperado es:
+
+$$
 L \approx \frac{1}{2g}\ \text{Morgans}
-```
+\qquad\Longleftrightarrow\qquad
+g \approx \frac{1}{2L}
+$$
 
-Con una tasa de recombinación de ~0,6 cM/Mb en rata:
+**Ejemplo:** un ROH de 300 kb = 0,3 Mb × 0,6 cM/Mb = 0,18 cM = 0,0018 M. Entonces *g* ≈ 1 / (2 × 0,0018) ≈ 278 generaciones. Con 2 generaciones por año, ≈ 139 años.
 
 | Largo del ROH | Ancestro común hace… | A 2 generaciones por año |
 |---|---|---|
-| > 300 kb | < ~280 generaciones | < ~140 años |
-| 150–300 kb | ~280–560 generaciones | ~140–280 años |
-| < 150 kb | > ~560 generaciones | > ~280 años |
+| 100 kb | ~830 generaciones | ~420 años |
+| 150 kb | ~560 generaciones | ~280 años |
+| 300 kb | ~280 generaciones | ~140 años |
+| 500 kb | ~170 generaciones | ~83 años |
+| 1 Mb | ~83 generaciones | ~42 años |
+| 5 Mb | ~17 generaciones | ~8 años |
 
-Es un **valor esperado**: la distribución real es muy amplia. Aun así, da una idea: los ROH largos hablan de endogamia **posterior** a la llegada de la rata a Sudamérica (~500 años), y los cortos, de la población ancestral. Por eso usamos los cortes de 150 y 300 kb en los gráficos.
+![Largo del ROH frente a la antigüedad del ancestro común](Images/ROH_largo_y_tiempo.png)
+
+Es un **valor esperado**: la distribución real es muy amplia (un ROH de un ancestro dado puede medir la mitad o el doble). Aun así, da una idea. La rata llegó a Sudamérica hace ~500 años (~1.000 generaciones), lo que corresponde a un ROH esperado de solo ~80 kb. Por eso usaremos tres clases:
+
+- **< 100 kb:** ancestro común de antes o cerca de la introducción (> ~400 años).
+- **100–500 kb:** endogamia posterior a la introducción (~80–400 años).
+- **> 500 kb:** endogamia reciente (< ~80 años).
+
+> **¿Por qué no usamos los cortes de 1, 2, 4 u 8 Mb que aparecen en muchos papers?** Esos cortes vienen de humanos y de ganado. En ganado, además, el mínimo de 1 Mb se debe a los chips de SNPs, que tienen pocos marcadores y no detectan ROH cortos. Un largo en Mb significa cosas distintas según la tasa de recombinación de cada especie: en humanos es ~1,2 cM/Mb y en rata ~0,6 cM/Mb, así que, para un ancestro de la misma antigüedad, el ROH de rata mide el doble. Si a eso se suman las 2 generaciones por año, un ROH de más de 5 Mb en rata equivale a un ancestro de hace ~8 años (padres emparentados). Los cortes se eligen según la especie y la pregunta, y siempre se reportan.
 
 ## 1. Configuración del entorno
 
@@ -41,7 +63,7 @@ Primero solicitamos un nodo de cómputo (si no estamos ya en uno) y activamos el
 
 ```bash
 # 1. Solicitar recursos (si ya tienen una sesión activa, salten este paso)
-srun -p labs --pty --mem=2G -n 1 -c 1 --time=02:00:00 /bin/bash
+srun -p debug --pty --mem=2G -n 1 -c 1 --time=00:30:00 /bin/bash
 
 # 2. Activar el ambiente del curso (ver 00_Ambiente_de_trabajo.md)
 module load miniconda3
@@ -56,6 +78,8 @@ S=/home/courses/student26/bin_taller/scripts
 bcftools --version | head -1        # debe decir 1.21
 ```
 
+¿Qué pide `srun`? Una partición (`-p`), 2 GB de memoria, 1 tarea con 1 CPU, por un tiempo máximo. Si lo olvidan, quedan trabajando en el **nodo de login**, que es compartido por todos los usuarios del NLHPC: no corran análisis ahí.
+
 ## 2. Preparación de datos
 
 Creamos una carpeta exclusiva para este análisis y enlazamos los datos del cromosoma 9:
@@ -67,24 +91,35 @@ cd ~/Day03_ROH
 
 # 2. Enlazar los datos del instructor (solo lectura)
 ln -s /home/courses/student26/Day03_ROH/Data Data
-cd Resultados
 
-# 3. Verificar
-ls -l ../Data
+# 3. Desde ahora trabajamos SIEMPRE en Resultados
+cd ~/Day03_ROH/Resultados
+ls -l ../Data/
 ```
+
+¿Por qué `../Data/` con barra al final? `Data` es un **enlace simbólico** (un acceso directo). Sin la barra, `ls -l` muestra el enlace mismo (`Data -> /home/courses/...`); con la barra, muestra lo que hay adentro.
 
 Deberían ver:
 - `dataset_taller_chr9.vcf.gz`: variantes de 26 individuos en el cromosoma 9.
-- `dataset_taller_chr9.ann.vcf.gz`: las mismas variantes, anotadas con SnpEff (parte 2).
+- `dataset_taller_chr9.ann.vcf.gz`: las mismas variantes, anotadas con SnpEff (Parte 2).
 - `popmap.txt`: a qué población pertenece cada individuo.
 
 Miremos rápido el VCF:
 
 ```bash
+cd ~/Day03_ROH/Resultados
 bcftools query -l ../Data/dataset_taller_chr9.vcf.gz | head        # nombres de los individuos
 bcftools view -H ../Data/dataset_taller_chr9.vcf.gz | wc -l         # número de SNPs
 cut -f2 ../Data/popmap.txt | sort | uniq -c                          # individuos por población
 ```
+
+Van a ver este aviso cada vez que lean el VCF:
+
+```text
+[W::bcf_hdr_check_sanity] MQ should be declared as Type=Float
+```
+
+Es solo una advertencia. El encabezado del VCF declara el campo `MQ` (calidad de mapeo) como número entero, cuando en realidad es decimal. No afecta los genotipos ni los análisis de hoy; pueden ignorarla.
 
 ## Parte 1: ROH
 
@@ -93,6 +128,7 @@ cut -f2 ../Data/popmap.txt | sort | uniq -c                          # individuo
 Calcularemos los bloques de homocigosis usando un **Modelo Oculto de Markov (HMM)**. El modelo recorre el cromosoma y, en cada sitio, decide si el individuo está en un tramo "autocigoto" (ambas copias del mismo ancestro, es decir, un ROH) o "no autocigoto". Para decidir usa los genotipos y las frecuencias alélicas de la población: un homocigoto para un alelo común aporta poca evidencia de ROH, uno para un alelo raro aporta mucha.
 
 ```bash
+cd ~/Day03_ROH/Resultados
 # -G30: usar los genotipos (GT) asumiendo una calidad Phred de 30
 # -e -: estimar las frecuencias alélicas a partir de las mismas muestras
 # --ignore-homref: ignorar los homocigotos para el alelo de referencia (vital para cobertura 1x-5x)
@@ -101,9 +137,18 @@ bcftools roh -G30 -e - --ignore-homref -o output_roh_raw.txt ../Data/dataset_tal
 
 ¿Por qué `--ignore-homref`? Con baja cobertura, muchos sitios aparecen como homocigotos para la referencia simplemente porque no hubo lecturas del otro alelo. Ignorarlos evita que el modelo "vea" homocigosis donde solo hay falta de datos.
 
+Al terminar, bcftools informa algo así:
+
+```text
+Number of lines total/processed: 722689/272224
+```
+
+El VCF tiene 722.689 SNPs, pero el modelo usó 272.224. La diferencia son los sitios descartados por `--ignore-homref`: aquellos donde el individuo era homocigoto para la referencia. No es un error.
+
 La salida mezcla dos tipos de líneas: `ST` (el estado de cada sitio) y `RG` (las regiones). Nos quedamos con las regiones:
 
 ```bash
+cd ~/Day03_ROH/Resultados
 grep "^RG" output_roh_raw.txt > output_roh_clean.txt
 
 # Revisar las primeras líneas
@@ -126,24 +171,47 @@ Las columnas de `output_roh_clean.txt` son:
 ¿Cuántos ROH tiene cada individuo y cuál es el más largo?
 
 ```bash
+cd ~/Day03_ROH/Resultados
 awk '{n[$2]++; if ($6 > max[$2]) max[$2] = $6} END {for (s in n) print s, n[s], max[s]}' output_roh_clean.txt | sort -k2,2nr | head
 ```
 
+¿Cuántos ROH hay en cada clase de largo, y cuáles son los más largos?
+
+```bash
+cd ~/Day03_ROH/Resultados
+awk '{L=$6; c = (L<1e5)?"1_<100kb":(L<5e5)?"2_100-500kb":(L<1e6)?"3_0.5-1Mb":"4_>1Mb"; n[c]++} END {for (k in n) print k, n[k]}' output_roh_clean.txt | sort
+sort -k6,6nr output_roh_clean.txt | head -5 | cut -f2-6     # los 5 ROH más largos, con su posición
+```
+
+Fíjense en dos cosas:
+- **No hay ROH de más de 1 Mb.** No hubo endogamia de las últimas decenas de generaciones en ninguna población (o, a baja cobertura, los errores de genotipo cortaron los ROH largos en pedazos).
+- **Varios de los ROH más largos tienen casi el mismo largo y la misma posición en individuos distintos.** Si fuera endogamia de cada individuo, cada uno tendría sus ROH en lugares distintos. Un ROH compartido por varios individuos apunta a un rasgo de la **región**: baja recombinación, baja diversidad, o un haplotipo que aumentó de frecuencia en la población. Lo revisamos en el caso para discutir, al final de la Parte 1.
+
 > ⚠️ **Ojo con la baja cobertura.** A 1–5× se pierden heterocigotos (se leen como homocigotos), y eso **infla** los ROH. Si sus datos son de baja cobertura, comparen poblaciones con coberturas similares o usen métodos basados en verosimilitudes de genotipo.
+
+### 3.1 ¿Cuánta heterocigosis tolera un ROH?
+
+Un ROH real casi nunca es 100 % homocigoto: hay errores de secuenciación, de genotipado y mutaciones nuevas dentro del tramo. Por eso todos los métodos permiten cierta **tolerancia**, y el resultado depende de cómo se defina.
+
+- **Por ventanas (PLINK, `--homozyg`):** recorre el genoma en ventanas de un número fijo de SNPs y permite un número fijo de heterocigotos por ventana (`--homozyg-window-het 1`) y de datos faltantes (`--homozyg-window-missing`). Además exige un largo mínimo (`--homozyg-kb`) y una densidad mínima de SNPs (`--homozyg-density`). La tolerancia es un **umbral explícito** que uno elige.
+- **Con un modelo probabilístico (bcftools roh, el que usamos):** no hay un número fijo de heterocigotos permitidos. El HMM pondera cada sitio: un heterocigoto aislado, de baja calidad o en un alelo muy común, no alcanza a cortar el ROH, porque es más probable que sea un error que el fin del tramo. Con `-G30` le decimos que asuma una tasa de error de genotipo de 10⁻³ (Phred 30), y ese es parte del margen. La columna 8 (calidad) indica cuán seguro está el modelo de cada ROH.
+
+**Consecuencia práctica:** los ROH (y el F_ROH) dependen de los parámetros. Siempre reporten con qué programa y parámetros los definieron, y no comparen valores absolutos entre estudios que usaron métodos distintos. Sí pueden comparar poblaciones dentro de un mismo análisis.
 
 ### 4. Visualización: barras apiladas y dispersión
 
 Generaremos un gráfico de barras apiladas que clasifica la endogamia en tres categorías de tamaño, usando los cortes de la tabla del inicio:
 
-- Corto (< 150 kb)
-- Medio (150–300 kb)
-- Largo (> 300 kb)
+- Corto (< 100 kb)
+- Medio (100–500 kb)
+- Largo (> 500 kb)
 
-#### 4.1 Crear el script de R
+#### 4.1 Crear los scripts de R
 
 Copien y peguen el siguiente bloque completo en la terminal para generar el archivo `plot_roh_stacked.R`:
 
 ```bash
+cd ~/Day03_ROH/Resultados
 cat <<'EOL' > plot_roh_stacked.R
 #!/usr/bin/env Rscript
 
@@ -168,9 +236,9 @@ popmap <- read_tsv("../Data/popmap.txt", col_names = c("Sample", "Pop"), show_co
 # Clasificamos según el largo del segmento en pares de bases
 roh_classified <- roh %>%
   mutate(Class = case_when(
-    Length < 150000  ~ "1. Corto (<150 kb)",
-    Length < 300000  ~ "2. Medio (150-300 kb)",
-    TRUE             ~ "3. Largo (>300 kb)"
+    Length < 100000  ~ "1. Corto (<100 kb)",
+    Length < 500000  ~ "2. Medio (100-500 kb)",
+    TRUE             ~ "3. Largo (>500 kb)"
   )) %>%
   inner_join(popmap, by = "Sample")
 
@@ -189,12 +257,12 @@ p <- ggplot(roh_summary, aes(x = Sample, y = Total_Mb, fill = Class)) +
   facet_grid(~Pop, scales = "free_x", space = "free_x") +
 
   # Colores: azul (antiguo) -> amarillo -> rojo (reciente/alarma)
-  scale_fill_manual(values = c("1. Corto (<150 kb)"    = "#3498db",
-                               "2. Medio (150-300 kb)" = "#f1c40f",
-                               "3. Largo (>300 kb)"    = "#e74c3c")) +
+  scale_fill_manual(values = c("1. Corto (<100 kb)"    = "#3498db",
+                               "2. Medio (100-500 kb)" = "#f1c40f",
+                               "3. Largo (>500 kb)"    = "#e74c3c")) +
 
   labs(title = "Estructura de la endogamia (ROH)",
-       subtitle = "Rojo (>300 kb) indica endogamia reciente o cuello de botella",
+       subtitle = "Rojo (>500 kb) indica endogamia reciente (< ~80 años)",
        x = "Individuos",
        y = "Largo total de ROH en el chr9 (Mb)",
        fill = "Clase de ROH") +
@@ -216,6 +284,7 @@ EOL
 También podemos graficar la dispersión: número de ROH frente a su largo total.
 
 ```bash
+cd ~/Day03_ROH/Resultados
 cat <<'EOL' > plot_roh.R
 #!/usr/bin/env Rscript
 suppressPackageStartupMessages({
@@ -241,7 +310,7 @@ roh_stats <- roh %>%
 
 cat("Generando gráficos...\n")
 
-# 3. Gráfico de dispersión
+# 3. Gráfico de dispersión (las elipses necesitan el paquete MASS)
 p1 <- ggplot(roh_stats, aes(x = NROH, y = SROH_Mb, color = Pop)) +
   geom_point(size = 4, alpha = 0.8) +
   stat_ellipse(level = 0.9, type = "t", alpha = 0.3) +
@@ -259,11 +328,13 @@ EOL
 #### 4.2 Ejecutar la visualización
 
 ```bash
+cd ~/Day03_ROH/Resultados
 Rscript plot_roh_stacked.R
 Rscript plot_roh.R
+ls *.png
 ```
 
-Descarguen o abran las imágenes en VS Code.
+Descarguen o abran las imágenes en VS Code (carpeta `~/Day03_ROH/Resultados`).
 
 **Preguntas:**
 - ¿Qué población acumula más ROH largos (rojos)? ¿Es coherente con un efecto fundador reciente?
@@ -274,84 +345,242 @@ Descarguen o abran las imágenes en VS Code.
 
 La fracción del genoma dentro de ROH (F_ROH) es un estimador directo del coeficiente de endogamia:
 
-```latex
+$$
 F_{ROH} = \frac{\sum \text{largo de los ROH}}{\text{largo del genoma analizado}}
-```
+$$
+
+Aquí el "genoma analizado" es el cromosoma 9, desde el inicio hasta el último SNP.
 
 ```bash
+cd ~/Day03_ROH/Resultados
 LARGO=$(bcftools view -H ../Data/dataset_taller_chr9.vcf.gz | tail -1 | cut -f2)
 echo "Largo analizado del chr9: $LARGO pb"
 awk -v L=$LARGO '{s[$2] += $6} END {for (i in s) printf "%s\t%.4f\n", i, s[i]/L}' output_roh_clean.txt \
-  | sort -k1,1 | join -t $'\t' - <(sort -k1,1 ../Data/popmap.txt) | sort -k3,3 -k2,2nr
+  | sort -k1,1 | join -t $'\t' - <(sort -k1,1 ../Data/popmap.txt) | sort -k3,3 -k2,2nr > froh_por_individuo.tsv
+cat froh_por_individuo.tsv
 ```
 
 ¿Cuál es el F_ROH promedio de cada población?
 
+```bash
+cd ~/Day03_ROH/Resultados
+awk '{s[$3] += $2; n[$3]++} END {for (p in s) printf "%s\t%.3f\n", p, s[p]/n[p]}' froh_por_individuo.tsv
+```
+
+**Miren los individuos, no solo los promedios.** ¿Hay algún individuo que se salga mucho de su población? Un valor muy alto puede ser endogamia real (por ejemplo, hijo de parientes) o un artefacto: a baja cobertura se pierden heterocigotos y los ROH se inflan. Para distinguirlo, revisen la profundidad promedio y el número de heterocigotos de cada muestra:
+
+```bash
+cd ~/Day03_ROH/Resultados
+# Columnas: muestra, homocigotos ref, homocigotos alt, heterocigotos, profundidad promedio
+bcftools stats -s - ../Data/dataset_taller_chr9.vcf.gz | grep "^PSC" | cut -f3,4,5,6,10 | sort -k5,5n
+```
+
+Si el individuo con F_ROH alto también tiene la profundidad más baja, sospechen del artefacto antes que de la biología.
+
+### 6. Caso para discutir: un ROH compartido en Madre de Dios
+
+Tres de los cinco ROH más largos están en el mismo lugar (chr9: 91,88–92,45 Mb), en tres individuos de Madre de Dios, y empiezan exactamente en el mismo SNP. ¿Qué está pasando?
+
+**6.1 ¿Quiénes tienen un ROH en esa región?**
+
+```bash
+cd ~/Day03_ROH/Resultados
+awk '$4 <= 92000000 && $5 >= 92000000 {print $2}' output_roh_clean.txt | sort \
+  | join - <(sort ../Data/popmap.txt) | cut -d' ' -f2 | sort | uniq -c
+```
+
+**6.2 ¿Cuánta diversidad hay ahí, comparada con el resto del cromosoma?** Contamos los sitios polimórficos dentro de cada población (`-c 1:minor`: al menos una copia del alelo menos frecuente) en la región y en todo el cromosoma:
+
+```bash
+cd ~/Day03_ROH/Resultados
+REG=NC_046162.1:91879283-92452624
+for p in santiago brasil argentina madrededios; do
+  awk -v p=$p '$2 == p {print $1}' ../Data/popmap.txt > $p.txt
+  r=$(bcftools view -r $REG -S $p.txt -c 1:minor -H ../Data/dataset_taller_chr9.vcf.gz 2>/dev/null | wc -l)
+  g=$(bcftools view -S $p.txt -c 1:minor -H ../Data/dataset_taller_chr9.vcf.gz 2>/dev/null | wc -l)
+  echo -e "$p\tregión: $r\tesperado por 573 kb: $(( g * 573 / 96700 ))"
+done
+```
+
+Deberían ver dos cosas. La región tiene menos diversidad que lo esperado **en todas** las poblaciones (es una región con muchos genes, donde la selección de fondo reduce la diversidad). Y en Madre de Dios casi no tiene variación: un haplotipo está casi fijo.
+
+**6.3 ¿Es una región excepcional?** Antes de hablar de selección, hay que preguntarse si esto es raro **dentro de Madre de Dios**. Comparamos la diversidad de Madre de Dios con la de las otras tres poblaciones en ventanas de 500 kb, a lo largo de todo el cromosoma:
+
+```bash
+cd ~/Day03_ROH/Resultados
+for p in santiago brasil argentina madrededios; do
+  bcftools view -S $p.txt -c 1:minor -H ../Data/dataset_taller_chr9.vcf.gz 2>/dev/null | cut -f2 \
+    | awk -v p=$p '{n[int($1/500000)]++} END {for (w in n) print p, w, n[w]}'
+done > poli_ventanas.txt
+
+# Columnas: inicio de la ventana (Mb), polimórficos en Madre de Dios, razón MdD / promedio de las otras tres
+awk '{c[$1","$2] = $3; w[$2] = 1}
+     END {for (i in w) {o = (c["santiago,"i] + c["brasil,"i] + c["argentina,"i]) / 3
+          if (o > 100) printf "%.1f\t%d\t%.3f\n", i * 0.5, c["madrededios,"i], c["madrededios,"i] / o}}' \
+  poli_ventanas.txt | sort -k3,3g | head -15
+```
+
+A lo largo del cromosoma, la razón típica ronda 0,9. ¿En qué lugar aparece la ventana de 91,5 Mb? ¿Es la única con tan poca diversidad?
+
+**Preguntas:**
+- Si la región de 92 Mb fuera la única ventana con diversidad casi nula, ¿qué proceso sugeriría? ¿Y si hay varias ventanas igual de bajas repartidas por el cromosoma?
+- ¿Qué historia demográfica de Madre de Dios haría que varias regiones, al azar, queden casi fijas?
+- ¿Por qué una región llamativa no basta para afirmar que hubo selección? ¿Qué necesitaríamos para decir que es "más extrema de lo esperado"? (Lo veremos el Día 5: el umbral neutral por simulación.)
+
 ## Parte 2: Carga genética
 
-### 6. ¿Qué anota SnpEff?
+### 7. Antes de empezar
 
-SnpEff predice el efecto de cada variante sobre las proteínas, usando la anotación de genes del genoma de referencia. Cada variante recibe un **impacto**:
+Si vienen de la Parte 1 en la misma sesión, solo verifiquen. Si abrieron una sesión nueva, repitan el paso 1 (pedir recursos y activar el ambiente) y luego:
+
+```bash
+cd ~/Day03_ROH/Resultados
+S=/home/courses/student26/bin_taller/scripts
+[ -s output_roh_clean.txt ] && echo "OK: ROH listos" || echo "FALTA output_roh_clean.txt: corran la Parte 1 en esta carpeta"
+```
+
+La Parte 2 usa los ROH de la Parte 1. Si falta `output_roh_clean.txt`, los cruces con bedtools **no fallan**: entregan 0, y uno podría creer que ninguna mutación cae en un ROH.
+
+### 8. ¿Qué es la carga genética?
+
+La **carga genética** es la reducción del fitness medio de una población respecto del genotipo óptimo, causada por la acumulación de alelos deletéreos (Muller 1950; Crow 1958). La mayoría de las mutaciones nuevas que alteran una proteína son levemente deletéreas y, muchas, recesivas. Eso permite separar dos componentes:
+
+- **Carga enmascarada** (o potencial): alelos deletéreos en **heterocigosis**. Si son recesivos, casi no se expresan hoy, pero son un riesgo si aumenta la endogamia.
+- **Carga realizada** (o expresada): alelos deletéreos en **homocigosis**. Reducen el fitness ahora.
+
+La demografía cambia el balance entre ambas:
+
+- En una población pequeña o que pasó por un cuello de botella, la **deriva** puede aumentar la frecuencia de algunos alelos deletéreos, e incluso fijarlos.
+- La **endogamia** convierte carga enmascarada en realizada: un ROH es un tramo donde las dos copias vienen del mismo ancestro, así que un alelo deletéreo que estaba en una copia ahora está en las dos.
+- Al quedar expuestos en homocigosis, esos alelos quedan a la vista de la **selección**, que puede eliminarlos. Esto se llama **purga**.
+
+No podemos medir fitness desde el genoma. Lo que hacemos es usar un **proxy**: contar, en cada individuo, los alelos que *predecimos* deletéreos, separando heterocigotos (enmascarada) de homocigotos (realizada), y ver cuántos de esos homocigotos caen dentro de ROH. Para predecir qué variante es deletérea usamos SnpEff.
+
+### 9. ¿Cómo predice SnpEff el efecto de una variante?
+
+SnpEff no "descubre" genes ni codones. Usa una base de datos construida a partir de dos archivos del genoma de referencia:
+
+1. La **secuencia** (FASTA).
+2. La **anotación** (GFF o GTF), que dice dónde está cada gen, transcrito, exón y CDS (la parte que codifica proteína), en qué hebra y con qué fase.
+
+**¿Cómo sabe dónde empieza y termina un codón?** Por la anotación. El CDS de cada transcrito indica la coordenada del primer nucleótido codificante (el del codón de inicio, ATG) y la del último (el codón de término). SnpEff une los exones del transcrito en orden, saltándose los intrones, y desde el primer nucleótido codificante cuenta de a tres. La columna *phase* del GFF dice cuántas bases hay que saltar al comienzo de un exón para llegar al primer codón completo, porque un codón puede quedar partido entre dos exones. Si el gen está en la hebra negativa, trabaja con la secuencia reversa complementaria.
+
+Para cada variante, SnpEff:
+
+1. Busca qué transcritos se sobreponen a esa posición.
+2. Si cae dentro de un CDS, calcula en qué codón y en qué posición del codón queda. Arma el codón con el alelo de referencia y con el alternativo, y traduce ambos con el código genético.
+3. Clasifica el resultado:
 
 | Impacto | Ejemplos | Interpretación |
 |---|---|---|
-| **HIGH** | codón de término prematuro, cambio de marco de lectura, sitio de *splicing* | probablemente rompe el gen |
-| **MODERATE** | cambio de aminoácido (*missense*) | puede alterar la función |
-| **LOW** | sinónimas (sin cambio de aminoácido) | casi neutras: nuestro **control** |
-| MODIFIER | intrones, regiones intergénicas | no las usamos |
+| **HIGH** | aparece un codón de término (*stop gained*), se pierde el de término o el de inicio, se corre el marco de lectura (*frameshift*), se alteran los 2 pb del sitio de *splicing* | probablemente rompe el gen |
+| **MODERATE** | cambio de aminoácido (*missense*), inserción o deleción que no corre el marco | puede alterar la función |
+| **LOW** | sinónimas (el codón cambia pero el aminoácido no) | casi neutras: nuestro **control** |
+| MODIFIER | intrones, UTR, a menos de 5 kb de un gen, regiones intergénicas | no las usamos |
 
-La anotación se guarda en el campo `ANN` del VCF. Miremos una variante:
+4. Si la variante toca varios transcritos (por ejemplo, isoformas del mismo gen o genes que se sobreponen), entrega una anotación por cada uno, ordenadas de mayor a menor impacto.
+
+**Dudas que suelen aparecer:**
+
+- *¿Y si la anotación está mal?* Todo depende de ella. Si un transcrito no tiene codón de inicio anotado, SnpEff lo avisa (`WARNING_TRANSCRIPT_NO_START_CODON`): el marco de lectura es incierto y la predicción también. En especies no modelo, la anotación suele ser automática y tiene errores.
+- *¿HIGH significa que la mutación es dañina?* Es una predicción según el tipo de cambio, no una medida de efecto. Muchas *missense* (MODERATE) son inocuas, y un codón de término cerca del final de la proteína puede no afectarla.
+- *¿Sabe SnpEff cuál alelo es el ancestral?* No. Anota el alelo alternativo frente al de la referencia. La referencia es un individuo real, con sus propios alelos derivados y deletéreos. Entonces "homocigoto 1/1" significa homocigoto para el alelo no-referencia, no necesariamente para la mutación nueva. Volveremos a esto al interpretar.
+
+### 10. Mirar la anotación
+
+La anotación se guarda en el campo `ANN` del VCF. Miremos una variante HIGH:
 
 ```bash
+cd ~/Day03_ROH/Resultados
 bcftools view -H ../Data/dataset_taller_chr9.ann.vcf.gz | grep "|HIGH|" | head -1 | cut -f1-5,8 | tr ';' '\n' | grep ANN | cut -c1-300
 ```
 
-`ANN` trae varios campos separados por `|`: alelo, tipo de efecto, **impacto** (tercer campo), gen, etc. Si una variante afecta a varios transcritos, hay varias anotaciones separadas por comas; la primera es la de mayor efecto.
+Deberían ver algo así (es una salida, **no la copien en la terminal**):
+
+```text
+ANN=G|splice_donor_variant&intron_variant|HIGH|exon-XM_032912646.1-1|GENE_exon-XM_032912646.1-1|transcript|rna-XM_032912646.1|protein_coding|9/41|c.848+2T>C||||||,G|non_coding_transcript_variant|MODIFIER|Tsc2|gene-Tsc2|transcript|XM_032912646.1|protein_coding||||||||WARNING_TRANSCRIPT_NO_START_CODON
+```
+
+`ANN` trae varios campos separados por `|`:
+
+| Campo | En el ejemplo | Significado |
+|---|---|---|
+| 1 | `G` | alelo alternativo |
+| 2 | `splice_donor_variant&intron_variant` | tipo de efecto |
+| 3 | `HIGH` | **impacto** (el que usaremos) |
+| 4 | `exon-XM_032912646.1-1` | nombre del gen |
+| 7 | `rna-XM_032912646.1` | transcrito |
+| 9 | `9/41` | intrón 9 de 41 |
+| 10 | `c.848+2T>C` | cambio en la secuencia codificante: 2 bases después del nucleótido 848, en el intrón |
+
+Tres cosas que este ejemplo enseña:
+
+- **Hay dos anotaciones separadas por una coma**, una por transcrito. La primera es la de mayor impacto. En adelante tomaremos solo la primera.
+- **El nombre del gen salió como `exon-XM_032912646.1-1`, no como `Tsc2`.** El gen real aparece en la segunda anotación. La base de datos se construyó desde el GFF de NCBI y, en algunos transcritos, SnpEff no logra enlazar el exón con su gen. Si quieren saber qué genes están afectados (por ejemplo, para un análisis de GO), usen el transcrito (`XM_…`) y no el campo del gen.
+- **`WARNING_TRANSCRIPT_NO_START_CODON`**: el modelo de ese transcrito no tiene codón de inicio anotado. Es justamente el caso de "¿y si la anotación está mal?".
 
 Contemos cuántas variantes hay de cada impacto:
 
 ```bash
+cd ~/Day03_ROH/Resultados
 bcftools query -f '%INFO/ANN\n' ../Data/dataset_taller_chr9.ann.vcf.gz | cut -d'|' -f3 | sort | uniq -c
 ```
 
-¿Por qué hay muchas menos HIGH que LOW? Porque la **selección purificadora** elimina la mayoría de las mutaciones que rompen genes: las pocas que vemos son las que lograron mantenerse.
+```text
+    110 HIGH
+   6491 LOW
+   3846 MODERATE
+ 712242 MODIFIER
+```
 
-### 7. Carga enmascarada y carga realizada
+El 98,6 % de las variantes son MODIFIER: la mayor parte del genoma no codifica proteínas, así que la mayoría de las mutaciones cae en intrones o entre genes. ¿Y por qué hay muchas menos HIGH que LOW? Porque la **selección purificadora** elimina la mayoría de las mutaciones que rompen genes: las pocas que vemos son las que lograron mantenerse.
 
-- **Carga enmascarada:** alelos deletéreos en **heterocigosis**. Si son recesivos, no dañan hoy, pero son un riesgo si aumenta la endogamia.
-- **Carga realizada:** alelos deletéreos en **homocigosis**. Reducen el fitness ahora.
-
-Un cuello de botella convierte carga enmascarada en realizada, porque aumenta la homocigosis. Y como los ROH son tramos homocigotos **recientes**, la selección ha tenido poco tiempo para purgar lo que quedó adentro. Por eso esperamos que **las deletéreas homocigotas se concentren dentro de los ROH**.
-
-### 8. Contar a mano, en un individuo
+### 11. Contar a mano, en un individuo
 
 Antes de usar un script, contemos para **un individuo** paso a paso. Elijan uno de Santiago:
 
 ```bash
+cd ~/Day03_ROH/Resultados
 IND=$(awk '$2 == "santiago" {print $1; exit}' ../Data/popmap.txt)
 echo "Individuo: $IND"
 ```
 
-**8.1 Genotipo e impacto de cada variante.** Extraemos, para ese individuo, la posición, el impacto (primera anotación) y el genotipo:
+**10.1 Genotipo e impacto de cada variante.** Extraemos, para ese individuo, la posición, el impacto (de la primera anotación) y el genotipo:
 
 ```bash
+cd ~/Day03_ROH/Resultados
 bcftools query -s $IND -f '%POS\t%INFO/ANN\t[%GT]\n' ../Data/dataset_taller_chr9.ann.vcf.gz \
   | awk -v OFS='\t' '{split($2, a, "|"); print $1, a[3], $3}' > ${IND}_impacto_gt.tsv
-head ${IND}_impacto_gt.tsv
+
+# Un head simple mostraría solo MODIFIER (son el 98,6 %). Miremos las que nos interesan:
+grep -v MODIFIER ${IND}_impacto_gt.tsv | head
 ```
 
-**8.2 Contar heterocigotos y homocigotos alternativos por impacto:**
+```text
+111024  MODERATE        0/1
+111079  MODERATE        0/1
+111098  LOW     0/1
+...
+```
+
+¿Qué hace el `awk`? `split($2, a, "|")` corta el campo `ANN` en sus partes separadas por `|` y guarda cada parte en `a`; `a[3]` es el tercer campo, el impacto de la primera anotación.
+
+**10.2 Contar heterocigotos y homocigotos alternativos por impacto:**
 
 ```bash
+cd ~/Day03_ROH/Resultados
 awk '$2 ~ /HIGH|MODERATE|LOW/ {
        if ($3 == "0/1" || $3 == "0|1" || $3 == "1|0") het[$2]++
        if ($3 == "1/1" || $3 == "1|1") hom[$2]++ }
      END { for (i in het) print i, "het=" het[i], "hom=" hom[i] }' ${IND}_impacto_gt.tsv
 ```
 
-**8.3 ¿Cuántos de esos homocigotos caen dentro de un ROH?** Convertimos ambas cosas a formato BED y las cruzamos con `bedtools`:
+Los genotipos pueden venir sin fase (`0/1`) o con fase (`0|1`, `1|0`); por eso revisamos las tres formas.
+
+**10.3 ¿Cuántos de esos homocigotos caen dentro de un ROH?** Convertimos ambas cosas a formato BED y las cruzamos con `bedtools`:
 
 ```bash
+cd ~/Day03_ROH/Resultados
 # Homocigotos deletéreos (HIGH + MODERATE) y sinónimos (LOW) del individuo
 awk -v OFS='\t' '($3 == "1/1" || $3 == "1|1") && ($2 == "HIGH" || $2 == "MODERATE") {print "NC_046162.1", $1-1, $1}' ${IND}_impacto_gt.tsv > ${IND}_hom_del.bed
 awk -v OFS='\t' '($3 == "1/1" || $3 == "1|1") && $2 == "LOW" {print "NC_046162.1", $1-1, $1}' ${IND}_impacto_gt.tsv > ${IND}_hom_low.bed
@@ -367,28 +596,47 @@ echo "Sinónimas homocigotas:  $(wc -l < ${IND}_hom_low.bed) | dentro de ROH: $(
 
 ¿La **fracción** dentro de ROH es mayor para las deletéreas que para las sinónimas? Comparar fracciones es clave: si el individuo tiene mucho ROH, cualquier variante homocigota tiene más chance de caer dentro, sea deletérea o no. Las sinónimas son el control.
 
-### 9. Lo mismo para todos los individuos (script)
+**¿Qué esperamos?** Los alelos deletéreos suelen ser **raros**. Un individuo casi nunca es homocigoto para un alelo raro por azar; la forma más común de serlo es heredar la misma copia de un ancestro común, es decir, dentro de un ROH. Por eso la hipótesis es que **las deletéreas homocigotas se concentran dentro de los ROH** más que las sinónimas (Szpiech et al. 2013). Si encontramos lo contrario, hay que pensar en otras explicaciones (ver las preguntas del paso 13).
 
-Lo que hicimos en el paso 8 para un individuo, el script `contar_carga.py` lo hace para los 26 de una vez. Ábranlo con `cat $S/contar_carga.py`: hace exactamente los mismos pasos (lee el impacto y el genotipo, y revisa si cada homocigoto cae dentro de un ROH del mismo individuo).
+### 12. Lo mismo para todos los individuos (script)
+
+Lo que hicimos en el paso 11 para un individuo, el script `contar_carga.py` lo hace para los 26 de una vez. Ábranlo con `cat $S/contar_carga.py`: hace exactamente los mismos pasos (lee el impacto y el genotipo, y revisa si cada homocigoto cae dentro de un ROH del mismo individuo).
 
 ```bash
+cd ~/Day03_ROH/Resultados
 python $S/contar_carga.py ../Data/dataset_taller_chr9.ann.vcf.gz output_roh_clean.txt ../Data/popmap.txt > carga_por_individuo.tsv
 head carga_por_individuo.tsv
 
-# Comprueben que su individuo da lo mismo que en el paso 8
+# Comprueben que su individuo da lo mismo que en el paso 11
 grep $IND carga_por_individuo.tsv
 ```
 
-### 10. Comparar poblaciones
+Para comparar con el paso 11: las "deletéreas homocigotas" de allá son la suma de `hom` de HIGH y MODERATE, y las "dentro de ROH" son la suma de `hom_en_ROH` de HIGH y MODERATE. Por ejemplo:
+
+```text
+Sample               Pop       Impacto   het   hom  hom_en_ROH  largo_ROH_Mb
+BT177-S01-002R0038   santiago  HIGH       31    12     6        22.70
+BT177-S01-002R0038   santiago  MODERATE  993   519   226        22.70
+BT177-S01-002R0038   santiago  LOW      1663  1156   544        22.70
+```
+
+12 + 519 = 531 deletéreas homocigotas, de las cuales 6 + 226 = 232 están dentro de ROH. Si el script y el cálculo a mano no coinciden, algo cambió entre los dos (por ejemplo, el archivo de ROH).
+
+### 13. Comparar poblaciones
 
 Usamos **razones** y no conteos absolutos: si un individuo tiene más variantes en total (por cobertura o por diversidad), los conteos crecen en todas las clases, pero la razón (HIGH + MODERATE) / LOW no.
 
+- **Carga realizada relativa** = homocigotos (HIGH + MODERATE) / homocigotos LOW
+- **Carga enmascarada relativa** = heterocigotos (HIGH + MODERATE) / heterocigotos LOW
+
 ```bash
+cd ~/Day03_ROH/Resultados
 cat <<'EOL' > plot_carga.R
 suppressPackageStartupMessages({ library(ggplot2); library(dplyr); library(readr); library(tidyr) })
 options(bitmapType = "cairo")
 d <- read_tsv("carga_por_individuo.tsv", show_col_types = FALSE)
 
+# Una fila por individuo, con las razones de carga
 r <- d %>% select(Sample, Pop, Impacto, hom, hom_en_ROH, het) %>%
   pivot_wider(names_from = Impacto, values_from = c(hom, hom_en_ROH, het)) %>%
   mutate(realizada       = (hom_HIGH + hom_MODERATE) / hom_LOW,
@@ -396,20 +644,26 @@ r <- d %>% select(Sample, Pop, Impacto, hom, hom_en_ROH, het) %>%
          frac_en_ROH_del = (hom_en_ROH_HIGH + hom_en_ROH_MODERATE) / pmax(hom_HIGH + hom_MODERATE, 1),
          frac_en_ROH_sin = hom_en_ROH_LOW / pmax(hom_LOW, 1))
 
+# Los puntos se separan igual que las cajas (position_jitterdodge) y se ocultan
+# los atípicos de la caja para que no salgan dos veces
+caja   <- geom_boxplot(alpha = 0.7, outlier.shape = NA)
+puntos <- geom_point(position = position_jitterdodge(jitter.width = 0.15, dodge.width = 0.75), size = 1.5)
+
 p1 <- r %>% pivot_longer(c(realizada, enmascarada), names_to = "Carga", values_to = "razon") %>%
-  ggplot(aes(Pop, razon, fill = Carga)) + geom_boxplot(alpha = 0.7) + geom_jitter(width = 0.1, size = 1.5) +
+  ggplot(aes(Pop, razon, fill = Carga)) + caja + puntos +
   labs(y = "(HIGH + MODERATE) / LOW", x = NULL, title = "Carga genética relativa por población") +
   theme_minimal(base_size = 13)
 ggsave("Carga_por_poblacion.png", p1, width = 9, height = 5, bg = "white")
 
 p2 <- r %>% pivot_longer(c(frac_en_ROH_del, frac_en_ROH_sin), names_to = "Tipo", values_to = "frac") %>%
   mutate(Tipo = ifelse(Tipo == "frac_en_ROH_del", "Deletéreas (HIGH+MODERATE)", "Sinónimas (LOW)")) %>%
-  ggplot(aes(Pop, frac, fill = Tipo)) + geom_boxplot(alpha = 0.7) +
+  ggplot(aes(Pop, frac, fill = Tipo)) + caja + puntos +
   labs(y = "Fracción de homocigotos dentro de ROH", x = NULL,
        title = "¿Las deletéreas homocigotas se concentran en los ROH?") +
   theme_minimal(base_size = 13)
 ggsave("Carga_en_ROH.png", p2, width = 9, height = 5, bg = "white")
 
+# Tabla resumen por población
 print(r %>% group_by(Pop) %>%
         summarise(across(c(realizada, enmascarada, frac_en_ROH_del, frac_en_ROH_sin), ~ round(mean(.), 3))))
 EOL
@@ -418,14 +672,17 @@ Rscript plot_carga.R
 
 **Preguntas:**
 - ¿Santiago tiene más carga **realizada** que Brasil? ¿Y más **enmascarada**?
-- Dentro de cada población, ¿la fracción de homocigotos dentro de ROH es mayor para las deletéreas que para las sinónimas?
-- Si Santiago tuviera menos carga realizada que lo esperado para su cantidad de ROH, ¿qué proceso podría explicarlo? (pista: **purga**)
+- En todas las poblaciones, la razón enmascarada es mayor que la realizada. ¿Por qué? (pista: si los alelos deletéreos son raros, ¿cómo los encontramos más seguido, en heterocigosis o en homocigosis?)
+- Dentro de cada población, ¿la fracción de homocigotos dentro de ROH es mayor para las deletéreas que para las sinónimas, como esperábamos en el paso 11? Si es menor, piensen en dos explicaciones:
+  - **Purga:** los individuos con deletéreas homocigotas dentro de ROH tienen menor fitness y dejan menos descendencia, así que esas combinaciones se eliminan.
+  - **El alelo alternativo no siempre es el derivado:** si el individuo de referencia llevaba la mutación nueva, el alelo "alternativo" es el ancestral y común, y se encuentra en homocigosis también fuera de los ROH.
+- ¿Qué pasa con el individuo que tenía un F_ROH muy alto en la Parte 1? ¿Se sale también aquí?
 
-### 11. Cuidados al interpretar
+### 14. Cuidados al interpretar
 
-- **El alelo alternativo no es necesariamente el derivado.** En un análisis real se polariza con un grupo externo (por ejemplo, *R. norvegicus*) para saber cuál alelo es la mutación nueva. Aquí usamos el alternativo como aproximación.
-- **SnpEff predice, no mide.** Un HIGH es una predicción a partir de la secuencia, no una medición de fitness.
+- **El alelo alternativo no es necesariamente el derivado.** En un análisis real se polariza con un grupo externo (por ejemplo, *R. norvegicus*) para saber cuál alelo es la mutación nueva. Aquí usamos el alternativo como aproximación, y por eso comparamos razones entre individuos y no valores absolutos.
+- **SnpEff predice, no mide.** Un HIGH es una predicción a partir de la secuencia y de la anotación, no una medición de fitness. Si la anotación está mal, la predicción también.
 - **Baja cobertura:** los heterocigotos perdidos se leen como homocigotos e **inflan** la carga realizada, igual que inflan los ROH.
-- **Un solo cromosoma:** con un cromosoma, las diferencias pueden deberse a pocas regiones. Con sus datos, usen el genoma completo.
+- **Un solo cromosoma y pocos individuos:** con un cromosoma y 5 a 7 individuos por población, las diferencias pueden deberse a pocas regiones o a un individuo. No hacemos pruebas estadísticas aquí; con sus datos, usen el genoma completo.
 
-**Referencias:** Ceballos et al. 2018 (*Nat Rev Genet*); Szpiech et al. 2013 (*AJHG*); Bertorelle et al. 2022 (*Nat Rev Genet*); Narasimhan et al. 2016 (*Bioinformatics*, bcftools roh); Cingolani et al. 2012 (*Fly*, SnpEff).
+**Referencias:** Muller 1950 (*Am J Hum Genet*); Crow 1958 (*Hum Biol*); Ceballos et al. 2018 (*Nat Rev Genet*); Szpiech et al. 2013 (*AJHG*); Bertorelle et al. 2022 (*Nat Rev Genet*); Narasimhan et al. 2016 (*Bioinformatics*, bcftools roh); Cingolani et al. 2012 (*Fly*, SnpEff).

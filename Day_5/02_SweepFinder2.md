@@ -1,183 +1,191 @@
-# Parte 2: Método SweepFinder2 (SFS local)
+# Taller 2 (autoestudio): SweepFinder2 (SFS local)
 
-**¿En qué se diferencia de RAiSD?**
+**Día 5 · Autoestudio, no se hace en clase · Modelo de estudio:** *Rattus rattus*, Santiago, cromosoma 9
 
-Mientras que RAiSD usaba múltiples estadísticas (LD, diversidad, etc.), SweepFinder2 (SF2) se basa puramente en el Espectro de Frecuencias Alélicas (SFS).
+> **Cómo leer este práctico**
+> - Los bloques que dicen `bash` son **comandos**: se copian y se pegan en la terminal.
+> - Los bloques que dicen `text` son **salidas de ejemplo**: **no se copian**.
+> - Cada bloque que genera archivos parte con `cd ~/Day05_Seleccion/Resultados`.
 
-- La pregunta que hace SF2: "¿Se parece la distribución de frecuencias de alelos en esta pequeña región a la distribución de todo el genoma?"
-- La señal: Un "barrido selectivo" distorsiona el SFS local, creando un exceso de alelos raros y de alta frecuencia, eliminando la variabilidad intermedia.
+ ---
 
-## 2.1: Generación del Input (Formato de Conteos)
+Este taller es **para hacer por su cuenta**, después del curso o si les sobra tiempo. Necesita lo que hicieron en el Taller 1: el ambiente activo (paso 0) y `santiago_chr9.vcf.gz` copiado en `~/Day05_Seleccion/Resultados` (paso 1).
 
-SF2 no sabe leer archivos VCF. Necesita un formato simplificado que solo le diga: "En la posición X, hay 20 alelos ancestrales y 5 derivados".
+## ¿En qué se diferencia de RAiSD?
 
-Vamos a convertir el VCF (santiago.vcf) al formato de conteo de frecuencias. Este es un proceso computacionalmente costoso, así que haremos una simulación.
+RAiSD combina varias señales (diversidad, SFS y LD). SweepFinder2 (SF2) se basa **solo en el espectro de frecuencias alélicas (SFS)**.
+
+- **La pregunta que hace SF2:** "¿la distribución de frecuencias alélicas en esta pequeña región se parece a la de todo el cromosoma, o se parece más a lo que deja un barrido?"
+- **La señal:** un barrido selectivo distorsiona el SFS local. Crea un exceso de alelos raros y de alta frecuencia, y elimina la variabilidad de frecuencia intermedia.
+
+SF2 compara dos modelos en cada punto del cromosoma: uno **neutral**, donde el SFS local es igual al del cromosoma completo, y uno **con barrido** cerca de ese punto. El resultado es un cociente de verosimilitudes (CLR, *composite likelihood ratio*): mientras más alto, más se parece la región a un barrido.
+
+## 1. Generación del input (formato de conteos)
+
+SF2 no sabe leer archivos VCF. Necesita un formato simplificado que le diga, para cada sitio: "en la posición X, el alelo aparece en x de las n copias". El archivo tiene cuatro columnas:
+
+| Columna | Contenido |
+|---|---|
+| `position` | posición en el cromosoma |
+| `x` | copias del alelo contado (aquí, el **menor**) |
+| `n` | total de copias con datos en ese sitio (14 si los 7 individuos tienen genotipo) |
+| `folded` | `1` si el SFS es plegado, `0` si es desplegado |
+
+Usamos el formato **plegado** (`folded = 1`), por la misma razón que en fastsimcoal2: la polarización (saber cuál alelo es el ancestral) no es segura.
+
+Convertimos el VCF con el script auxiliar `vcf2sf2.sh`:
 
 ```bash
-
-# 1. Transformar VCF a formato SF2
-# Usamos un script auxiliar 'vcf2sf2.sh'
-# Sintaxis: vcf2sf2.sh <INPUT_VCF> <OUTPUT_NAME>
-# Asegúrate de estar en tu carpeta: ~/Day05/Resultados_Estudiante
-
-vcf2sf2.sh santiago.vcf mi_input_lento.sf2
-
+cd ~/Day05_Seleccion/Resultados
+# Sintaxis: vcf2sf2.sh <VCF de entrada> <archivo de salida>
+$S/vcf2sf2.sh santiago_chr9.vcf.gz input_santiago.sf2
 ```
-🛑 ¡STOP! (Simulación) Verás un contador de progreso en la pantalla (Leyendo variante n°...).En un cromosoma entero con millones de SNPs, esto tardaría 15-20 minutos.
 
- 1. Observa cómo funciona el script por unos segundos.
- 2. Presiona Ctrl + C para cancelar el proceso y no perder tiempo.
- 3. Copia el archivo listo desde la carpeta de respaldo:
+Ábranlo con `cat $S/vcf2sf2.sh`: usa `bcftools` para contar los alelos de cada sitio y `awk` para quedarse con el menor. Con el cromosoma 9 tarda poco; con un genoma completo, con millones de SNPs, puede tardar bastante. ⏳ Si tarda más de 5 minutos, presionen `Ctrl + C` y copien el archivo listo:
 
 ```bash
-
-# Copiar input listo desde la carpeta Data
-cp ../Data/input_santiago.sf2 .
-
-# Verificar que lo tienes (Debe pesar unos MB)
-ls -lh input_santiago.sf2
-
+cd ~/Day05_Seleccion/Resultados
+# cp ../Data/respaldo/input_santiago.sf2 .
+ls -lh input_santiago.sf2         # debe pesar unos MB
+head -5 input_santiago.sf2
 ```
-Cuando copiamos un archivo desde un directorio podemos indicarle un directorio de destino o con un "." le indicamos que la copia se haga en el directorio que estoy posicionado (~/Day05/Resultados_Estudiante)
 
-## 2.2 Calcular el Espectro de Frecuencias (Spectrum)
+Cuando copiamos un archivo, el último argumento es el destino. El `.` significa "la carpeta donde estoy parado" (`~/Day05_Seleccion/Resultados`).
 
-Antes de buscar selección, necesitamos calcular el "modelo nulo": ¿Cómo se comportan las frecuencias alélicas en promedio en todo este cromosoma?
+## 2. Calcular el espectro de fondo (el "modelo nulo")
+
+Antes de buscar selección, necesitamos el "modelo nulo": ¿cómo se comportan, en promedio, las frecuencias alélicas en todo el cromosoma?
 
 ```bash
-
-# 2. Calcular el Espectro de Frecuencias (SFS) empírico
-# -f: Calcular frequency spectrum
-# Sintaxis: SweepFinder2 -f <Input> <Output_Spectrum>
+cd ~/Day05_Seleccion/Resultados
+# -f: calcular el espectro de frecuencias (SFS) del cromosoma completo
+# Sintaxis: SweepFinder2 -f <input> <espectro de salida>
 SweepFinder2 -f input_santiago.sf2 Spectrum_Santiago.txt
-
-```
-*(Este paso es rápido. Debería terminar en unos segundos).*
-
-## 2.3 Ejecución del Barrido (Scan CLR)
-
-**La Grilla (The Grid)**
-
-Aquí hay una diferencia fundamental con RAiSD.
-
-RAiSD evalúa cada SNP individualmente.
-
-SweepFinder2 evalúa una Grilla de Puntos teóricos a lo largo del cromosoma. Nosotros definiremos una grilla de 1000 puntos. Esto significa que pondremos una "sonda" cada ~270kb (ventana) para ver si hay señales de selección cerca.
-
-
-```bash
-
-# 3. Correr el Scan de Likelihood Ratio (CLR)
-# -l: Calcular LR (Likelihood Ratio)
-# 1000: Tamaño de la grilla (evaluará 1000 puntos a lo largo del cromosoma)
-SweepFinder2 -l 1000 input_santiago.sf2 Spectrum_Santiago.txt Output_SF2_Santiago.txt
-
-```
-⏳ Atención: Si este paso tarda más de 2-3 minutos en tu terminal, cancélalo con Ctrl + C y copia el resultado final:
-
-```bash
-
-cp ../Data/Output_SF2_Santiago.txt .
-
-```
-**Nota técnica**
-
-En lugar de 1000 puntos, calculas cuántos puntos necesitas para tener una sonda cada 1 kb o 2 kb.
-
-Tamaño Chr1: ~177 Mb.
-
-Resolución deseada: 1 punto cada 2 kb.
-
-Puntos necesarios (-l): 177,000,000/2,000=88,500.
-```bash
-El comando cambiaría a:
-
-#SweepFinder2 -l 88500 input_santiago.sf2 Spectrum_Santiago.txt Output_SF2_HighRes.txt
+cat Spectrum_Santiago.txt
 ```
 
-Aumentar drásticamente los puntos de la grilla y reducir la ventana de búsqueda.
+Este paso es rápido: termina en unos segundos.
 
-**¿Por qué?** La "señal" de selección es arrastrada por el Desequilibrio de Ligamiento (LD). En *Rattus rattus* (y muchos mamíferos), el LD decae rápido. La señal fuerte de un barrido selectivo rara vez se extiende más allá de 5-10kb a cada lado del gen causal.
+## 3. Ejecución del escaneo (CLR)
 
-Si usas una ventana de ±10kb con una grilla dispersa, estás asumiendo que el LD es eterno.
+### 3.1 La grilla
 
-Esto aumenta el nivel de resolución.
+Aquí hay una diferencia fundamental con RAiSD:
 
-## 2.4 Procesamiento y Definición de Ventanas
+- **RAiSD** evalúa cada SNP.
+- **SweepFinder2** evalúa una **grilla** de puntos a lo largo del cromosoma: en cada punto pone una "sonda" y pregunta si hay un barrido cerca.
 
-El archivo de salida contiene: Position | CLR | Alpha. Nos interesan los sitios con el CLR (Likelihood Ratio) más alto.
+La grilla se puede definir de dos formas:
+- `-l N`: N puntos repartidos a lo largo del cromosoma.
+- `-lg G`: un punto cada G pares de bases.
 
-Pero aquí surge un problema biológico: SF2 nos dice "Hay una señal fuerte en la posición 50,000". Pero como estamos evaluando puntos en una grilla, el gen causal podría no estar exactamente en el punto 50,000, sino cerca, arrastrado por el Desequilibrio de Ligamiento (LD).
-
-Probaremos dos estrategias para capturar los genes.
-
-### A. Preparación de datos (Top 5%)
-
-Seleccionaremos el 5% de los puntos con mayor señal (CLR).
+Usamos un punto cada 20 kb (`-lg 20000`):
 
 ```bash
-# 1. Ordenar por CLR (Columna 2) de mayor a menor
-sort -k2,2gr Output_SF2_Santiago.txt > sf2_ordenado.txt
-
-# 2. Calcular dinámicamente el Top 5%
-# Dividimos el total de líneas por 20 para obtener el 5%
-TOTAL_PUNTOS=$(wc -l < sf2_ordenado.txt)
-UMBRAL=$(( TOTAL_PUNTOS / 20 ))
-
-echo "Puntos evaluados: $TOTAL_PUNTOS. Seleccionando Top 5% ($UMBRAL puntos)..."
-
-```
-### B. Escenario 1: Búsqueda Estricta (±2 kb)
-
-Asumimos que la señal está muy cerca del gen.
-
-```bash
-
-# Crear BED con ventana pequeña (punto +/- 2000 pb)
-# Nota: "NC_046154.1" es el código del Cromosoma 1 de Rattus rattus
-head -n $UMBRAL sf2_ordenado.txt | \
-awk -v OFS='\t' '{print "NC_046154.1", int($1)-2000, int($1)+2000, $2}' > top_sf2_strict.bed
-
-# Cruzar con genes
-bedtools intersect -a top_sf2_strict.bed -b CDS_genes_Rra.bed -wb > hits_strict.txt
-echo "Genes encontrados (Criterio Estricto):"
-cut -f 8 hits_strict.txt | sort | uniq | wc -l
-
+cd ~/Day05_Seleccion/Resultados
+# -lg: calcular el CLR en una grilla con un punto cada 20.000 pb
+# Sintaxis: SweepFinder2 -lg <espaciado> <input> <espectro> <salida>
+SweepFinder2 -lg 20000 input_santiago.sf2 Spectrum_Santiago.txt Output_SF2_Santiago.txt
+head Output_SF2_Santiago.txt
 ```
 
-* (Probablemente obtengas pocos genes, ~8).*
-
-### C. Escenario 2: Búsqueda Amplia (±10 kb) - DEFINITIVO
-
-En genética de poblaciones real, la señal de selección decae a medida que nos alejamos del sitio causal debido a la recombinación. Dado que nuestra grilla no es tan densa, debemos ampliar la búsqueda para no perder el gen candidato.
+⏳ Si tarda más de 5 minutos, cancelen con `Ctrl + C` y copien el resultado final:
 
 ```bash
+cd ~/Day05_Seleccion/Resultados
+# cp ../Data/respaldo/Output_SF2_Santiago.txt .
+```
 
-# Crear BED con ventana amplia (±10000 pb)
-head -n $UMBRAL sf2_ordenado.txt | \
-awk -v OFS='\t' '{print "NC_046154.1", int($1)-10000, int($1)+10000, $2}' > top_sf2_wide.bed
+### 3.2 ¿Por qué importa la grilla?
 
-# Cruzar con genes
-bedtools intersect -a top_sf2_wide.bed -b CDS_genes_Rra.bed -wb > sf2_hits.txt
+**La señal de un barrido se extiende por desequilibrio de ligamiento (LD).** En *Rattus rattus*, como en muchos mamíferos, el LD decae rápido: la señal fuerte de un barrido rara vez se extiende más allá de 5–10 kb a cada lado del sitio seleccionado.
 
-# Generar lista limpia FINAL
-cut -f 8 sf2_hits.txt | sort | uniq > genes_candidatos_SANTIAGO_sf2.txt
+El año pasado este taller usaba `-l 1000`: 1.000 puntos en todo el cromosoma. Hagamos la cuenta para el cromosoma 9:
 
-# Ver resultados
+- Largo del cromosoma 9: ~96,7 Mb.
+- Con 1.000 puntos: 96.700.000 / 1.000 = **un punto cada ~97 kb**.
+- Si la señal de un barrido abarca ±10 kb, cada punto "ve" 20 kb y **quedan ~77 kb sin evaluar entre puntos**. La mayor parte del cromosoma no se revisa.
+
+Con un punto cada 20 kb y ventanas de ±10 kb, cubrimos el cromosoma de forma continua. Si quisieran más resolución (un punto cada 2 kb), el comando sería `-lg 2000`: 10 veces más puntos y 10 veces más tiempo, pero permite usar ventanas más estrechas y precisar mejor el gen responsable.
+
+## 4. Procesamiento y definición de ventanas
+
+El archivo de salida tiene tres columnas: `location` (posición del punto de la grilla), `LR` (el CLR) y `alpha` (la fuerza estimada del barrido). Nos interesan los puntos con el CLR más alto.
+
+Pero aquí surge un problema biológico: SF2 nos dice "hay una señal fuerte en la posición 50.000", pero como evaluamos puntos de una grilla, el gen responsable podría no estar exactamente ahí, sino **cerca**, arrastrado por el LD. Por eso, alrededor de cada punto candidato tomamos una **ventana**, y probaremos dos tamaños.
+
+### 4.1 Top 1% de los puntos
+
+```bash
+cd ~/Day05_Seleccion/Resultados
+# 1. Ordenar por CLR (columna 2) de mayor a menor, sin el encabezado
+sort -k2,2gr Output_SF2_Santiago.txt | grep -v location > sf2_ordenado.txt
+
+# 2. Calcular dinámicamente el top 1%
+TOTAL=$(wc -l < sf2_ordenado.txt)
+N1=$(( TOTAL / 100 ))
+echo "Puntos evaluados: $TOTAL. Top 1% = $N1 puntos"
+```
+
+### 4.2 Escenario 1: búsqueda estricta (±2 kb)
+
+Asumimos que la señal está muy cerca del gen:
+
+```bash
+cd ~/Day05_Seleccion/Resultados
+# BED con ventana pequeña (punto ± 2.000 pb). NC_046162.1 es el cromosoma 9 de R. rattus
+head -n $N1 sf2_ordenado.txt | \
+  awk -v OFS='\t' '{s = int($1) - 2000; if (s < 0) s = 0; print "NC_046162.1", s, int($1) + 2000, $2}' > top1_sf2_estricto.bed
+
+bedtools intersect -a top1_sf2_estricto.bed -b ../Data/CDS_genes_chr9.bed -wb > sf2_hits_estricto.txt
+echo "Genes encontrados (criterio estricto):"
+cut -f 8 sf2_hits_estricto.txt | sort -u | wc -l
+```
+
+El `if (s < 0) s = 0` evita coordenadas negativas cuando el punto está a menos de 2 kb del inicio del cromosoma.
+
+### 4.3 Escenario 2: búsqueda amplia (±10 kb)
+
+La señal de selección decae a medida que nos alejamos del sitio seleccionado, por la recombinación. Con ±10 kb cubrimos el alcance típico del LD en rata y, con nuestra grilla de 20 kb, no dejamos huecos entre puntos:
+
+```bash
+cd ~/Day05_Seleccion/Resultados
+head -n $N1 sf2_ordenado.txt | \
+  awk -v OFS='\t' '{s = int($1) - 10000; if (s < 0) s = 0; print "NC_046162.1", s, int($1) + 10000, $2}' > top1_sf2.bed
+
+bedtools intersect -a top1_sf2.bed -b ../Data/CDS_genes_chr9.bed -wb > sf2_hits.txt
+cut -f 8 sf2_hits.txt | sort -u > genes_candidatos_sf2.txt
+
 echo "------------------------------------------------------"
-echo "Genes encontrados (Criterio Amplio):"
-wc -l genes_candidatos_SANTIAGO_sf2.txt
+echo "Genes encontrados (criterio amplio):"
+wc -l < genes_candidatos_sf2.txt
 echo "------------------------------------------------------"
-
 echo "Primeros candidatos de SweepFinder2:"
-head genes_candidatos_SANTIAGO_sf2.txt
-
+head genes_candidatos_sf2.txt
 ```
-*(Deberías obtener ~16 genes. Usaremos esta lista para la comparación final).*
 
-**Para recordar**
+Esta es la lista que se usa en la comparación de métodos (Taller 4).
 
-En el comando SweepFinder2 -l 1000 usamos 1000 puntos por rapidez.
+```bash
+cd ~/Day05_Seleccion/Resultados
+Rscript $S/plot_manhattan.R sf2 Output_SF2_Santiago.txt
+```
 
- - En una investigación real, querrán una resolución mucho mayor (ej. un punto cada 1kb o 2kb).
- - Esto aumentará el tiempo de cómputo, pero les permitirá usar ventanas de búsqueda más estrechas (Escenario 1) y tener mayor precisión sobre qué gen es el responsable.
+**Para recordar:**
+- El tamaño de la ventana es una decisión: más estrecha da más precisión sobre el gen, pero puede dejar fuera el gen responsable; más amplia lo captura, pero arrastra genes vecinos que no tienen nada que ver.
+- La grilla y la ventana van juntas: si la ventana es más estrecha que la mitad del espaciado de la grilla, quedan regiones sin evaluar.
+
+## 5. El umbral
+
+Aquí usamos el top 1% empírico. Ya saben por qué no basta (Taller 1, sección 2). Como ejercicio, calibren el umbral de SF2 igual que el de RAiSD:
+
+1. Conviertan cada simulación de `sims/` con `vcf2sf2.sh`.
+2. Corran SF2 sobre cada una, con el espectro de fondo **de esa simulación** (paso 2 aplicado a la simulación).
+3. Tomen el CLR máximo de cada réplica y calculen su percentil 95.
+
+**Preguntas:**
+- ¿Cuántos genes más encontraron con la ventana amplia que con la estricta? ¿Cuántos de esos extra creen que son reales?
+- ¿Los picos de SF2 coinciden con los de RAiSD? ¿Por qué podrían no coincidir, si SF2 usa solo el SFS y RAiSD también usa el LD?
+- ¿Qué pasaría con los candidatos si usaran una grilla de 100 kb en vez de 20 kb?
+
+**Referencias:** DeGiorgio et al. 2016 (*Bioinformatics*, SweepFinder2); Nielsen et al. 2005 (*Genome Res*, SweepFinder); Huber et al. 2016 (*Mol Ecol*).

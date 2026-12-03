@@ -1,108 +1,164 @@
-# Comparación de Métodos y Análisis Funcional 
+# Taller 4: Comparación de métodos y enriquecimiento funcional
 
-Objetivo: Cruzar la información de RAiSD (estadística μ) y SweepFinder2 (CLR) para encontrar los candidatos más robustos y entender su función biológica.
-Luego de esto tendremos 2 listas de genes, una que corresponde al 1% de los valores mas altos en RAiSD y otra al 1%de los valores mas altos en SweepFinder2.
+**Día 5 (tarde) · Objetivo:** cruzar los candidatos de RAiSD, PBS (y SweepFinder2, si hicieron el autoestudio) para encontrar los candidatos más robustos, y preguntar qué funciones biológicas aparecen, **sin caer en las trampas del enriquecimiento**.
 
-Al final de esta sesión tendremos:
-
-- Gráficos de los barridos selectivos.
-- Una lista de genes "consensus" (apoyada por ambos métodos).
-- Una interpretación biológica de qué funciones están siendo seleccionadas.
+> **Cómo leer este práctico**
+> - Los bloques que dicen `bash` son **comandos**: se copian y se pegan en la terminal.
+> - Los bloques que dicen `text` son **salidas de ejemplo**: **no se copian**.
+> - Cada bloque que genera archivos parte con `cd ~/Day05_Seleccion/Resultados`.
 
  ---
 
-## 1. Visualización: Manhattan Plots
+Continúen en `~/Day05_Seleccion/Resultados` con el ambiente activo (Taller 1, paso 0).
 
-Usaremos un script de R personalizado para visualizar los barridos selectivos a lo largo del cromosoma y ver si coinciden con nuestros genes de interés, aqui utilizamos todas las posiciones no solo aquellas que presentan señal de selección
+A esta altura tienen varias listas de genes candidatos:
+- `genes_candidatos_raisd.txt`: genes en las posiciones de RAiSD sobre el umbral neutral (Taller 1).
+- `genes_candidatos_pbs.txt`: genes en el top 1% de las ventanas de PBS (Taller 3).
+- `genes_candidatos_sf2.txt`: genes en el top 1% de SweepFinder2, si hicieron el autoestudio (Taller 2).
 
-### 1.1 Preparar el Entorno R
+Al final de esta sesión tendrán:
+- Los gráficos de los barridos y del PBS, comparados lado a lado.
+- Una lista de genes **de consenso**, apoyada por más de un método.
+- Una interpretación de qué funciones biológicas aparecen, y de cuánto confiar en ella.
 
-Primero, cargamos R y conectamos con las librerías del curso (ggplot2, tidyverse) que usamos el dia anterior (Day04).
+## 1. Visualización: ¿coinciden los picos?
 
-```bash
-# 1. Cargar R
-module load intel-compilers/2022.0.1 impi/2021.5.0 R/4.3.0
-
-# 2. Conectar librerías
-export R_LIBS=/home/courses/student23/Day05/bin_taller/R_libs_4.3
-```
-
-### 1.2 Graficar RAiSD y SweepFinder2
-
-El script plot_manhattan.R toma dos argumentos:
-
-- La herramienta (raisd o sf2).
-- (Opcional) Un gen para resaltar.
+Ya generaron un Manhattan en cada taller. Ábranlos lado a lado en VS Code:
 
 ```bash
-# Graficar RAiSD
-Rscript /home/courses/student23/Day05/bin_taller/plot_manhattan.R raisd
-
-# Graficar SweepFinder2
-Rscript /home/courses/student23/Day05/bin_taller/plot_manhattan.R sf2
+cd ~/Day05_Seleccion/Resultados
+ls Manhattan_*.png
 ```
 
-Abran los archivos PNG generados (Manhattan_RAISD_.png y Manhattan_SF2_.png).
+- `Manhattan_RAISD.png`: RAiSD en todo el cromosoma 9.
+- `Manhattan_PBS.png`: PBS en los primeros 20 Mb.
+- `Manhattan_SF2.png`: SweepFinder2, si hicieron el autoestudio.
 
-- ¿Ven peaks que superen la línea roja punteada (Top 1%)?
-- ¿Coinciden los peaks entre ambos métodos?
+En todos, el gráfico usa **todas** las posiciones (o ventanas), no solo las candidatas: así se ve el contexto de cada pico.
 
-### 1.3 "Highlight": ¿Cayó mi gen en un barrido?
+- ¿Ven picos que superen la línea roja punteada (top 1%)? ¿Y la azul (umbral neutral, en RAiSD)?
+- En los primeros 20 Mb, ¿coinciden los picos de RAiSD con los de PBS?
 
-Supongamos que nos interesa el gen Akirin2 (relacionado con sistema inmune). ¿Está bajo selección?
+### 1.1 "Highlight": ¿cayó mi gen en un barrido?
+
+Supongamos que nos interesa un gen en particular, por ejemplo uno que les llamó la atención en el desafío del Taller 1. ¿Está bajo selección? El script lo marca en el Manhattan:
 
 ```bash
-Rscript /home/courses/student23/Day05/bin_taller/plot_manhattan.R raisd Akirin2
-
+cd ~/Day05_Seleccion/Resultados
+head genes_candidatos_raisd.txt                 # elijan uno de la lista
+GEN=NOMBRE_DEL_GEN                              # reemplacen por el gen elegido
+ESTR=$(grep P95_max umbral_neutral.txt | cut -f2)
+Rscript $S/plot_manhattan.R raisd RAiSD_Report.SANTIAGO $GEN $ESTR ../Data/CDS_genes_chr9.bed
+Rscript $S/plot_manhattan.R pbs pbs_santiago.tsv $GEN
+ls Manhattan_*_${GEN}.png
 ```
 
-Abran la imagen Manhattan_RAISD_Akirin2.png.
+Abran las imágenes `Manhattan_RAISD_<gen>.png` y `Manhattan_PBS_<gen>.png`. Si la franja verde (el gen) cae sobre un pico, tienen un candidato. Si cae sobre un pico **en los dos gráficos**, tienen un candidato fuerte. (Si el gen está fuera de los primeros 20 Mb, no aparecerá en el de PBS.)
 
-Si la franja verde (el gen) cae sobre un pico de puntos azules, ¡tenemos un candidato fuerte!
+## 2. Intersección de candidatos
 
-## 2. Intersección de Candidatos (Diagramas de Venn)
+Un método puede dar falsos positivos, y cada método tiene puntos ciegos distintos: RAiSD busca barridos **dentro** de Santiago, y PBS busca diferenciación **solo** en Santiago respecto de las otras poblaciones. Si dos métodos distintos señalan el mismo gen, la evidencia es mucho más robusta.
 
-Un método puede dar falsos positivos. Si dos métodos distintos señalan el mismo gen, la evidencia es mucho más robusta.
-
-En los scripts anteriores (SweepFinder2.md y RAiSD.md) generamos las listas de genes candidatos (Top 1% y 5%). No es necesario descargarlos; imprimiremos el contenido en pantalla para copiarlo.
-
-Este listado es plano por lo que pueden mostrar en pantalla la lista.
+**Ojo con la región comparada:** el PBS solo se calculó en los primeros 20 Mb del cromosoma. Para que la comparación sea justa, primero dejamos los candidatos de RAiSD de esa misma región:
 
 ```bash
-# Imprimir lista de RAiSD
-echo "--- LISTA RAiSD (Copiar abajo) ---"
-cat genes_candidatos_SANTIAGO_raisd.txt
+cd ~/Day05_Seleccion/Resultados
+awk '$2 <= 20000000' cand_raisd.bed > cand_raisd_20Mb.bed
+bedtools intersect -a cand_raisd_20Mb.bed -b ../Data/CDS_genes_chr9.bed -wb | cut -f 8 | sort -u > genes_raisd_20Mb.txt
 
-# Imprimir lista de SweepFinder2
-echo -e "\n--- LISTA SF2 (Copiar abajo) ---"
-cat genes_candidatos_SANTIAGO_sf2.txt
+wc -l genes_raisd_20Mb.txt genes_candidatos_pbs.txt
+comm -12 genes_raisd_20Mb.txt genes_candidatos_pbs.txt > comun_raisd_pbs.txt
+wc -l comun_raisd_pbs.txt
+cat comun_raisd_pbs.txt
 ```
 
-Estos listados lo ingresamos en la pagina web https://bioinformatics.psb.ugent.be/webtools/Venn/
+`comm -12` muestra solo las líneas presentes en **ambos** archivos (los dos tienen que estar ordenados, por eso el `sort -u`).
 
-Pregunta: ¿Cuántos genes están en la intersección (el centro)? Esos son sus genes candidatos con mayor respaldo.
+Si hicieron el autoestudio de SweepFinder2, agreguen su lista y busquen los genes señalados por al menos dos de los tres métodos:
 
-En un trabajo completo deberiamos quedarnos con aquellos genes en la interseccion de ambos metodos, o mejor aun si agregamos un tercer metodo que esten en la intersección de 2 o mas métodos.
+```bash
+cd ~/Day05_Seleccion/Resultados
+cat genes_raisd_20Mb.txt genes_candidatos_pbs.txt genes_candidatos_sf2.txt 2>/dev/null \
+  | sort | uniq -c | awk '$1 >= 2 {print $2}' > genes_2_o_mas_metodos.txt
+wc -l genes_2_o_mas_metodos.txt
+```
 
-## 3. Análisis de Enriquecimiento (Gene Ontology)
+### 2.1 Diagrama de Venn
 
-Como estamos trabajando con un dataset reducido puede ser que no encontremos muchos genes en común por lo que usaremos los 3 dataset, RAiSD, SF2 y comunes para hacer los analisis de enriquecimiento.
+Las listas son texto plano, así que no hace falta descargarlas: las imprimimos en pantalla y las copiamos.
 
-Tener una lista de nombres como "LOC100..." o "Akirin2" no nos dice qué función biológica está siendo seleccionada globalmente (¿Inmunidad? ¿Metabolismo? ¿Reproducción?). Hay muchas plataformas que realizan este tipo de analisis (G:profiler, Panther, entre otras) para este practico utilizaremos Metascape.org
+```bash
+cd ~/Day05_Seleccion/Resultados
+echo "--- LISTA RAiSD, primeros 20 Mb (copiar abajo) ---"
+cat genes_raisd_20Mb.txt
+echo -e "\n--- LISTA PBS (copiar abajo) ---"
+cat genes_candidatos_pbs.txt
+echo -e "\n--- LISTA SF2 (copiar abajo, si la tienen) ---"
+cat genes_candidatos_sf2.txt 2>/dev/null
+```
 
-### 3.1 Configuración (Ortología)
+Peguen cada lista en una columna de https://bioinformatics.psb.ugent.be/webtools/Venn/
 
-Al entrar a Metascape.org, en "Input Species" y "Analysis Species", seleccionen: *Rattus norvegicus* (Norway Rat)
+**Preguntas:**
+- ¿Cuántos genes están en la intersección (el centro)? Esos son sus candidatos con mayor respaldo.
+- ¿Es más o menos de lo que esperarían por azar, dado cuántos genes hay en los 20 Mb? (pista: `awk '$2 <= 20000000' ../Data/CDS_genes_chr9.bed | cut -f4 | sort -u | wc -l`)
+- Un gen con barrido en Santiago (RAiSD) pero sin PBS alto, ¿qué historia sugiere? ¿Y uno con PBS alto pero sin barrido?
 
-**Nota Teórica:** ¿Por qué usamos otra rata?
+En un trabajo completo nos quedaríamos con los genes de la intersección de los métodos, o mejor aún, con los que aparecen en dos o más de tres métodos.
 
-El Problema: El genoma de nuestra especie (Rattus rattus) está "pobremente anotado". Muchos genes no tienen función descrita en las bases de datos.
+## 3. El universo de genes: la trampa más común
 
-La Solución (Ortología): Usamos a su primo de laboratorio (*Rattus norvegicus*). Como son evolutivamente muy cercanos, asumimos que el gen Akirin2 hace lo mismo en ambas ratas. *R. norvegicus* es un "Organismo Modelo" y tiene casi todos sus genes funcionalmente descritos.
+Tener una lista de nombres como `LOC116909089` o `Tsc2` no nos dice qué función biológica está siendo seleccionada en conjunto (¿inmunidad?, ¿metabolismo?, ¿reproducción?). Para eso se hace un **análisis de enriquecimiento**, que pregunta: *¿hay más genes de la categoría X en mi lista de lo que esperaría por azar?* El "por azar" depende de **contra qué se compara** (el universo o *background*).
 
-### 3.2 Pasos en Metascape
+**Ejemplo numérico (hipotético):** 40 candidatos del cromosoma 9, 8 en la categoría X. La categoría tiene 1.200 genes en el genoma, pero 300 están en el cromosoma 9 (un grupo de genes en tándem).
 
-1. Peguen la lista de genes de la Intersección (o la de RAiSD si la intersección es muy pequeña, <10 genes).
-2. Asegúrense de seleccionar *Rattus norvegicus*.
-3. Hagan clic en Express Analysis.
+| Universo | Esperados en X | p |
+|---|---|---|
+| Genoma completo (22.000 genes) | 2,2 | 1,2 × 10⁻³ → "enriquecido" |
+| Solo cromosoma 9 (2.000 genes) | 6,0 | 0,24 → nada |
 
+Si los candidatos salen de un solo cromosoma, comparar contra todo el genoma confunde "enriquecido en mi lista" con "enriquecido en mi cromosoma".
+
+**El universo correcto: los genes que tenían SNPs en su dataset**, porque solo esos podían salir como candidatos:
+
+```bash
+cd ~/Day05_Seleccion/Resultados
+bedtools intersect -u -a ../Data/CDS_genes_chr9.bed -b santiago_chr9.vcf.gz | cut -f4 | sort -u > universo_genes.txt
+wc -l universo_genes.txt
+cat universo_genes.txt          # para copiarla en g:Profiler
+```
+
+**Otras trampas:**
+- **Genes en tándem** (receptores olfativos, MHC): un solo barrido abarca varios genes vecinos de la misma familia y "cuenta" como muchos.
+- **Largo del gen:** los genes largos tienen más SNPs y caen más seguido en las listas.
+
+## 4. Enriquecimiento funcional (Gene Ontology)
+
+Como trabajamos con un dataset reducido (un cromosoma, 7 individuos), es probable que la intersección tenga pocos genes. Por eso haremos el enriquecimiento con la lista de RAiSD (todo el cromosoma) y, si tiene suficientes genes, también con la de consenso.
+
+Hay muchas plataformas para esto (g:Profiler, PANTHER, Metascape, entre otras). Usaremos **g:Profiler**, porque permite indicar un universo propio de forma sencilla.
+
+### 4.1 ¿Por qué usamos otra rata? (ortología)
+
+- **El problema:** el genoma de nuestra especie (*Rattus rattus*) está pobremente anotado. Muchos genes no tienen función descrita en las bases de datos de Gene Ontology.
+- **La solución:** usamos a su "prima" de laboratorio, *Rattus norvegicus*. Como son evolutivamente muy cercanas, asumimos que un gen con el mismo nombre cumple la misma función en ambas ratas. *R. norvegicus* es un organismo modelo y tiene casi todos sus genes descritos funcionalmente.
+- **El costo:** los genes `LOC…` de *R. rattus* casi nunca tienen un nombre equivalente en *R. norvegicus*, así que g:Profiler no los reconoce y quedan fuera del análisis. Revisen cuántos genes de su lista fueron reconocidos.
+
+### 4.2 Pasos en g:Profiler
+
+1. Entren a https://biit.cs.ut.ee/gprofiler/gost
+2. **Organism:** *Rattus norvegicus*.
+3. Peguen la lista de candidatos: `genes_candidatos_raisd.txt`. Si la intersección tiene suficientes genes (al menos ~10), prueben también con `comun_raisd_pbs.txt`.
+4. En **Advanced options → Statistical domain scope**, elijan **Custom** y peguen `universo_genes.txt`.
+5. Corran el análisis **dos veces**: con el universo propio y con el universo por defecto ("only annotated genes").
+
+> **Alternativa:** si prefieren Metascape (https://metascape.org), elijan *Rattus norvegicus* en "Input Species" y "Analysis Species". El "Express Analysis" usa el genoma completo como universo; para usar el propio, vayan a "Custom Analysis".
+
+**Preguntas:**
+- ¿Cambian las categorías enriquecidas entre ambos análisis?
+- ¿Alguna categoría significativa está formada por genes vecinos en tándem? Revisen las posiciones en `CDS_genes_chr9.bed`.
+- ¿Cuántos genes de su lista no fueron reconocidos por g:Profiler? ¿Qué sesgo introduce eso?
+
+> Pavlidis et al. (2012) mostraron que listas de genes **al azar** producen "historias" de enriquecimiento convincentes. Un enriquecimiento es una hipótesis para seguir investigando, no una conclusión.
+
+**Referencias:** Pavlidis et al. 2012 (*Mol Biol Evol*); Raudvere et al. 2019 (*Nucleic Acids Res*, g:Profiler); Zhou et al. 2019 (*Nat Commun*, Metascape).

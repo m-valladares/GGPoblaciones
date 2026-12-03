@@ -16,7 +16,7 @@ Moisés ya mostró métodos **sin modelo** (StairwayPlot, GONE) que describen c�
 Primero solicitamos recursos interactivos en el clúster:
 
 ```bash
-srun -p labs --pty --mem=2G -n 1 -c 1 --time=02:00:00 /bin/bash
+srun -p mi100 --reservation=mi100_genom --gres=gpu:1 --pty --mem=2G -n 1 -c 1 --time=02:00:00 /bin/bash
 ```
 
 Luego activamos el ambiente del curso (ver `00_Ambiente_de_trabajo.md`):

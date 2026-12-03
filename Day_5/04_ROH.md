@@ -63,7 +63,7 @@ Primero solicitamos un nodo de cómputo (si no estamos ya en uno) y activamos el
 
 ```bash
 # 1. Solicitar recursos (si ya tienen una sesión activa, salten este paso)
-srun -p debug --pty --mem=2G -n 1 -c 1 --time=00:30:00 /bin/bash
+srun -p mi100 --reservation=mi100_genom --gres=gpu:1 --pty --mem=2G -n 1 -c 1 --time=02:00:00 /bin/bash
 
 # 2. Activar el ambiente del curso (ver 00_Ambiente_de_trabajo.md)
 module load miniconda3
@@ -78,7 +78,7 @@ S=/home/courses/student26/bin_taller/scripts
 bcftools --version | head -1        # debe decir 1.21
 ```
 
-¿Qué pide `srun`? Una partición (`-p`), 2 GB de memoria, 1 tarea con 1 CPU, por un tiempo máximo. Si lo olvidan, quedan trabajando en el **nodo de login**, que es compartido por todos los usuarios del NLHPC: no corran análisis ahí.
+¿Qué pide `srun`? La partición `mi100` (`-p`), dentro de ella la reserva que el NLHPC creó para el curso (`--reservation=mi100_genom`), una GPU (`--gres=gpu:1`, que esa partición exige aunque nuestros programas no la usan), 2 GB de memoria, 1 tarea con 1 CPU, por un tiempo máximo. Si lo olvidan, quedan trabajando en el **nodo de login**, que es compartido por todos los usuarios del NLHPC: no corran análisis ahí.
 
 ## 2. Preparación de datos
 
@@ -545,7 +545,7 @@ IND=$(awk '$2 == "santiago" {print $1; exit}' ../Data/popmap.txt)
 echo "Individuo: $IND"
 ```
 
-**10.1 Genotipo e impacto de cada variante.** Extraemos, para ese individuo, la posición, el impacto (de la primera anotación) y el genotipo:
+**11.1 Genotipo e impacto de cada variante.** Extraemos, para ese individuo, la posición, el impacto (de la primera anotación) y el genotipo:
 
 ```bash
 cd ~/Day03_ROH/Resultados
@@ -565,7 +565,7 @@ grep -v MODIFIER ${IND}_impacto_gt.tsv | head
 
 ¿Qué hace el `awk`? `split($2, a, "|")` corta el campo `ANN` en sus partes separadas por `|` y guarda cada parte en `a`; `a[3]` es el tercer campo, el impacto de la primera anotación.
 
-**10.2 Contar heterocigotos y homocigotos alternativos por impacto:**
+**11.2 Contar heterocigotos y homocigotos alternativos por impacto:**
 
 ```bash
 cd ~/Day03_ROH/Resultados
@@ -577,7 +577,7 @@ awk '$2 ~ /HIGH|MODERATE|LOW/ {
 
 Los genotipos pueden venir sin fase (`0/1`) o con fase (`0|1`, `1|0`); por eso revisamos las tres formas.
 
-**10.3 ¿Cuántos de esos homocigotos caen dentro de un ROH?** Convertimos ambas cosas a formato BED y las cruzamos con `bedtools`:
+**11.3 ¿Cuántos de esos homocigotos caen dentro de un ROH?** Convertimos ambas cosas a formato BED y las cruzamos con `bedtools`:
 
 ```bash
 cd ~/Day03_ROH/Resultados

@@ -63,7 +63,7 @@ Primero solicitamos un nodo de cómputo (si no estamos ya en uno) y activamos el
 
 ```bash
 # 1. Solicitar recursos (si ya tienen una sesión activa, salten este paso)
-srun -p mi100 --reservation=mi100_genom --gres=gpu:1 --pty --mem=2G -n 1 -c 1 --time=02:00:00 /bin/bash
+srun -p mi100 --reservation=mi100_genom --pty --mem=2G -n 1 -c 1 --time=02:00:00 /bin/bash
 
 # 2. Activar el ambiente del curso (ver 00_Ambiente_de_trabajo.md)
 module load miniconda3
@@ -78,7 +78,7 @@ S=/home/courses/student26/bin_taller/scripts
 bcftools --version | head -1        # debe decir 1.21
 ```
 
-¿Qué pide `srun`? La partición `mi100` (`-p`), dentro de ella la reserva que el NLHPC creó para el curso (`--reservation=mi100_genom`), una GPU (`--gres=gpu:1`, que esa partición exige aunque nuestros programas no la usan), 2 GB de memoria, 1 tarea con 1 CPU, por un tiempo máximo. Si lo olvidan, quedan trabajando en el **nodo de login**, que es compartido por todos los usuarios del NLHPC: no corran análisis ahí.
+¿Qué pide `srun`? La partición `mi100` (`-p`), dentro de ella la reserva que el NLHPC creó para el curso (`--reservation=mi100_genom`), 2 GB de memoria, 1 tarea con 1 CPU, por un tiempo máximo. Si lo olvidan, quedan trabajando en el **nodo de login**, que es compartido por todos los usuarios del NLHPC: no corran análisis ahí.
 
 ## 2. Preparación de datos
 

@@ -21,7 +21,7 @@ Trabajarán con datos de *Rattus rattus* (rata negra), una de las especies invas
 Antes de empezar hay que salir del nodo de acceso (login) y pedir un nodo de cómputo, para no saturar el servidor que comparten todos los usuarios del NLHPC:
 
 ```bash
-srun -p mi100 --reservation=mi100_genom --gres=gpu:1 --pty --mem=4G -n 1 -c 1 --time=03:00:00 /bin/bash
+srun -p mi100 --reservation=mi100_genom --pty --mem=4G -n 1 -c 1 --time=03:00:00 /bin/bash
 ```
 
 Esperen a que el prompt cambie de `leftraru` a un nodo (`gn0XX`) y activen el ambiente:

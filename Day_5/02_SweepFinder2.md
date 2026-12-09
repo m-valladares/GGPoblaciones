@@ -1,6 +1,6 @@
-# Taller 2 (autoestudio): SweepFinder2 (SFS local)
+# Taller 2: SweepFinder2 (SFS local)
 
-**Día 5 · Autoestudio, no se hace en clase · Modelo de estudio:** *Rattus rattus*, Santiago, cromosoma 9
+**Día 5 · Modelo de estudio:** *Rattus rattus*, Santiago, cromosoma 9
 
 > **Cómo leer este práctico**
 > - Los bloques que dicen `bash` son **comandos**: se copian y se pegan en la terminal.
@@ -9,7 +9,9 @@
 
  ---
 
-Este taller es **para hacer por su cuenta**, después del curso o si les sobra tiempo. Necesita lo que hicieron en el Taller 1: el ambiente activo (paso 0) y `santiago_chr9.vcf.gz` copiado en `~/Day05_Seleccion/Resultados` (paso 1).
+Continúen en `~/Day05_Seleccion/Resultados` con el ambiente activo. Este taller usa lo que hicieron en el Taller 1: `santiago_chr9.vcf.gz` copiado en `Resultados` (paso 1).
+
+> **Sobre los tiempos:** el escaneo completo del cromosoma con SweepFinder2 tarda ~35 minutos. En clase lo vamos a **lanzar**, mirar cómo avanza mientras discutimos la grilla y las ventanas, **cancelarlo** y usar el resultado listo del respaldo.
 
 ## ¿En qué se diferencia de RAiSD?
 
@@ -89,12 +91,16 @@ SweepFinder2 -lg 20000 input_santiago.sf2 Spectrum_Santiago.txt Output_SF2_Santi
 head Output_SF2_Santiago.txt
 ```
 
-⏳ Si tarda más de 5 minutos, cancelen con `Ctrl + C` y copien el resultado final:
+Verán que avanza por el cromosoma, posición por posición. Déjenlo correr mientras leemos la sección 3.2. Cuando terminemos la discusión, **cancélenlo** con `Ctrl + C` y copien el resultado completo, que ya está calculado:
 
 ```bash
 cd ~/Day05_Seleccion/Resultados
-# cp ../Data/respaldo/Output_SF2_Santiago.txt .
+cp ../Data/respaldo/Output_SF2_Santiago.txt .
+wc -l Output_SF2_Santiago.txt        # ~4.800 puntos: 96,7 Mb / 20 kb
+head Output_SF2_Santiago.txt
 ```
+
+¿Cuánto alcanzó a recorrer su corrida antes de cancelarla? Con esa velocidad, ¿cuánto tardaría el genoma completo de la rata (~2,8 Gb)?
 
 ### 3.2 ¿Por qué importa la grilla?
 

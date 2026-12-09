@@ -1,6 +1,6 @@
 # Taller 4: Comparación de métodos y enriquecimiento funcional
 
-**Día 5 (tarde) · Objetivo:** cruzar los candidatos de RAiSD, PBS (y SweepFinder2, si hicieron el autoestudio) para encontrar los candidatos más robustos, y preguntar qué funciones biológicas aparecen, **sin caer en las trampas del enriquecimiento**.
+**Día 5 (tarde) · Objetivo:** cruzar los candidatos de RAiSD, SweepFinder2 y PBS para encontrar los candidatos más robustos, y preguntar qué funciones biológicas aparecen, **sin caer en las trampas del enriquecimiento**.
 
 > **Cómo leer este práctico**
 > - Los bloques que dicen `bash` son **comandos**: se copian y se pegan en la terminal.
@@ -13,8 +13,8 @@ Continúen en `~/Day05_Seleccion/Resultados` con el ambiente activo (Taller 1, p
 
 A esta altura tienen varias listas de genes candidatos:
 - `genes_candidatos_raisd.txt`: genes en las posiciones de RAiSD sobre el umbral neutral (Taller 1).
-- `genes_candidatos_pbs.txt`: genes en el top 1% de las ventanas de PBS (Taller 3).
-- `genes_candidatos_sf2.txt`: genes en el top 1% de SweepFinder2, si hicieron el autoestudio (Taller 2).
+- `genes_candidatos_pbs.txt`: genes en el top 5% de las ventanas de PBS (Taller 3).
+- `genes_candidatos_sf2.txt`: genes en el top 1% de SweepFinder2 (Taller 2).
 
 Al final de esta sesión tendrán:
 - Los gráficos de los barridos y del PBS, comparados lado a lado.
@@ -32,7 +32,7 @@ ls Manhattan_*.png
 
 - `Manhattan_RAISD.png`: RAiSD en todo el cromosoma 9.
 - `Manhattan_PBS.png`: PBS en los primeros 20 Mb.
-- `Manhattan_SF2.png`: SweepFinder2, si hicieron el autoestudio.
+- `Manhattan_SF2.png`: SweepFinder2.
 
 En todos, el gráfico usa **todas** las posiciones (o ventanas), no solo las candidatas: así se ve el contexto de cada pico.
 
@@ -53,7 +53,7 @@ Rscript $S/plot_manhattan.R pbs pbs_santiago.tsv $GEN
 ls Manhattan_*_${GEN}.png
 ```
 
-Abran las imágenes `Manhattan_RAISD_<gen>.png` y `Manhattan_PBS_<gen>.png`. Si la franja verde (el gen) cae sobre un pico, tienen un candidato. Si cae sobre un pico **en los dos gráficos**, tienen un candidato fuerte. (Si el gen está fuera de los primeros 20 Mb, no aparecerá en el de PBS.)
+Abran las imágenes `Manhattan_RAISD_<gen>.png` y `Manhattan_PBS_<gen>.png`. Si la franja verde (el gen) cae sobre un pico, tienen un candidato. Si cae sobre un pico **en los dos gráficos**, tienen un candidato fuerte. (Si el gen está fuera de los primeros 20 Mb, el script del PBS avisa que está fuera de la región analizada y no lo marca.)
 
 ## 2. Intersección de candidatos
 
@@ -74,16 +74,33 @@ cat comun_raisd_pbs.txt
 
 `comm -12` muestra solo las líneas presentes en **ambos** archivos (los dos tienen que estar ordenados, por eso el `sort -u`).
 
-Si hicieron el autoestudio de SweepFinder2, agreguen su lista y busquen los genes señalados por al menos dos de los tres métodos:
+Agreguen la lista de SweepFinder2 (de los mismos 20 Mb) y busquen los genes señalados por al menos dos de los tres métodos:
 
 ```bash
 cd ~/Day05_Seleccion/Resultados
-cat genes_raisd_20Mb.txt genes_candidatos_pbs.txt genes_candidatos_sf2.txt 2>/dev/null \
+awk '$2 <= 20000000' top1_sf2.bed | bedtools intersect -a - -b ../Data/CDS_genes_chr9.bed -wb | cut -f 8 | sort -u > genes_sf2_20Mb.txt
+cat genes_raisd_20Mb.txt genes_candidatos_pbs.txt genes_sf2_20Mb.txt \
   | sort | uniq -c | awk '$1 >= 2 {print $2}' > genes_2_o_mas_metodos.txt
-wc -l genes_2_o_mas_metodos.txt
+wc -l genes_sf2_20Mb.txt genes_2_o_mas_metodos.txt
 ```
 
-### 2.1 Diagrama de Venn
+### 2.1 ¿Cuántos genes en común esperaríamos por azar?
+
+Antes de interpretar la intersección, necesitamos una referencia. Si dos métodos eligieran genes **al azar** dentro de los mismos 20 Mb, ¿cuántos compartirían? Se calcula así: (genes de la lista A × genes de la lista B) / (genes posibles en la región).
+
+```bash
+cd ~/Day05_Seleccion/Resultados
+# Genes posibles: los que tienen al menos un SNP en los 20 Mb
+UNIV=$(awk '$2 <= 20000000' ../Data/CDS_genes_chr9.bed | bedtools intersect -u -a - -b santiago_chr9.vcf.gz | cut -f4 | sort -u | wc -l)
+A=$(wc -l < genes_raisd_20Mb.txt); B=$(wc -l < genes_candidatos_pbs.txt)
+echo "Genes posibles en 20 Mb: $UNIV | RAiSD: $A | PBS: $B"
+echo "En común esperados por azar: $(awk -v a=$A -v b=$B -v u=$UNIV 'BEGIN{printf "%.2f", a*b/u}')"
+echo "En común observados: $(wc -l < comun_raisd_pbs.txt)"
+```
+
+En la prueba del taller, RAiSD tenía 10 genes y PBS 9 en los 20 Mb, y **no compartían ninguno**. Con listas tan cortas, el número esperado por azar está muy por debajo de 1, así que 0 es lo esperable. Esto calza con lo que vimos en el Taller 1: RAiSD marca regiones de baja diversidad que en buena parte son compartidas por todas las poblaciones, y PBS busca lo propio de Santiago. Miden cosas distintas.
+
+### 2.2 Diagrama de Venn
 
 Las listas son texto plano, así que no hace falta descargarlas: las imprimimos en pantalla y las copiamos.
 
@@ -93,15 +110,15 @@ echo "--- LISTA RAiSD, primeros 20 Mb (copiar abajo) ---"
 cat genes_raisd_20Mb.txt
 echo -e "\n--- LISTA PBS (copiar abajo) ---"
 cat genes_candidatos_pbs.txt
-echo -e "\n--- LISTA SF2 (copiar abajo, si la tienen) ---"
-cat genes_candidatos_sf2.txt 2>/dev/null
+echo -e "\n--- LISTA SF2, primeros 20 Mb (copiar abajo) ---"
+cat genes_sf2_20Mb.txt
 ```
 
 Peguen cada lista en una columna de https://bioinformatics.psb.ugent.be/webtools/Venn/
 
 **Preguntas:**
 - ¿Cuántos genes están en la intersección (el centro)? Esos son sus candidatos con mayor respaldo.
-- ¿Es más o menos de lo que esperarían por azar, dado cuántos genes hay en los 20 Mb? (pista: `awk '$2 <= 20000000' ../Data/CDS_genes_chr9.bed | cut -f4 | sort -u | wc -l`)
+- ¿Es más o menos de lo que esperarían por azar (sección 2.1)?
 - Un gen con barrido en Santiago (RAiSD) pero sin PBS alto, ¿qué historia sugiere? ¿Y uno con PBS alto pero sin barrido?
 
 En un trabajo completo nos quedaríamos con los genes de la intersección de los métodos, o mejor aún, con los que aparecen en dos o más de tres métodos.

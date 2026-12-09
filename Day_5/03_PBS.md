@@ -50,22 +50,49 @@ La mayoría de los sitios tienen ALT = "." (invariantes).
 
 ```bash
 cd ~/Day05_Seleccion/Resultados
+# --stats: qué calcular (diversidad π y Fst)
+# --populations: archivo con muestra y población
+# --window_size: tamaño de las ventanas, en pb
+# --output_folder / --output_prefix: dónde y con qué nombre guardar (pixy 2 exige la carpeta)
 pixy --stats pi fst \
      --vcf ../Data/allsites_chr9_20Mb.vcf.gz \
      --populations ../Data/popmap.txt \
      --window_size 50000 \
      --n_cores 1 \
+     --output_folder . \
      --output_prefix chr9
-ls chr9_*
+ls -l chr9_*
 ```
 
-⏳ Si tarda más de 10 minutos: `cp ../Data/respaldo/chr9_fst.txt ../Data/respaldo/chr9_pi.txt .`
+pixy tarda unos 5 minutos. ⏳ Si pasan más de 10, cancélenlo con `Ctrl + C` y copien los resultados listos:
+
+```bash
+cd ~/Day05_Seleccion/Resultados
+# cp ../Data/respaldo/chr9_fst.txt ../Data/respaldo/chr9_pi.txt .
+```
 
 Ventanas de 50 kb: con 5–7 individuos por población, ventanas más chicas dan Fst muy ruidosas.
 
 ## 4. Calcular PBS
 
-Usamos Brasil y Madre de Dios como poblaciones de comparación. Argentina probablemente es cercana a Santiago (revisen el PCA de Pame), y usarla como comparación "esconde" lo que comparten.
+Para el PBS hay que elegir dos poblaciones de comparación. Primero veamos qué tan distintas son las poblaciones entre sí, con la Fst promedio de cada par en los 20 Mb:
+
+```bash
+cd ~/Day05_Seleccion/Resultados
+awk -F'\t' 'NR > 1 && $6 != "NA" {par = $1 "-" $2; s[par] += $6; n[par]++}
+     END {for (p in s) printf "%-24s %.3f\n", p, s[p]/n[p]}' chr9_fst.txt | sort -k2,2g
+```
+
+```text
+argentina-santiago       0.116
+brasil-santiago          0.133
+brasil-argentina         0.145
+madrededios-santiago     0.193
+argentina-madrededios    0.218
+brasil-madrededios       0.227
+```
+
+Argentina es la población más cercana a Santiago. Si la usamos como comparación, lo que Santiago y Argentina comparten se resta y no se ve. Usamos Brasil y Madre de Dios. Fíjense en que Brasil tampoco está lejos: el PBS mide el cambio propio de Santiago **respecto de estas dos**. Si eligieran otro par de comparación, los candidatos cambiarían.
 
 ### 4.1 Una ventana a mano
 
@@ -88,7 +115,7 @@ W=1000001
 awk -F'\t' -v w=$W 'NR > 1 && $4 == w' chr9_fst.txt | grep -v argentina
 
 # 2. T = -ln(1 - Fst) para cada par, y el PBS
-awk -F'\t' -v w=$W 'NR > 1 && $4 == w {
+awk -F'\t' -v w=$W 'NR > 1 && $4 == w && $1 != "argentina" && $2 != "argentina" {
        f = $6; if (f < 0) f = 0; if (f > 0.999) f = 0.999
        par = ($1 < $2) ? $1 "-" $2 : $2 "-" $1
        T[par] = -log(1 - f)
@@ -117,21 +144,34 @@ awk -v w=$W '$2 == w' pbs_santiago.tsv
 Rscript $S/plot_manhattan.R pbs pbs_santiago.tsv
 ```
 
+En el Manhattan verán valores **negativos**. Una rama no puede medir menos que cero, pero con pocos individuos el estimador de Fst tiene ruido, y cuando la rama de Santiago es muy corta (Santiago casi igual a las otras dos), la cuenta puede dar levemente negativa. Se interpretan como "nada propio de Santiago".
+
 ## 5. Ventanas candidatas y genes
+
+Con ventanas de 50 kb en 20 Mb hay ~400 ventanas, así que el top 1% son solo 4: demasiado pocas para comparar con otros métodos. Aquí usamos el **top 5%** (~20 ventanas). La línea roja del Manhattan sigue marcando el 1%.
 
 ```bash
 cd ~/Day05_Seleccion/Resultados
 sort -k4,4gr pbs_santiago.tsv | grep -v window > pbs_ordenado.tsv
-TOTAL=$(wc -l < pbs_ordenado.tsv); N=$(( TOTAL / 100 )); [ $N -lt 1 ] && N=1
-head -n $N pbs_ordenado.tsv | awk -v OFS='\t' '{print $1, $2-1, $3, $4}' > top1_pbs.bed
-bedtools intersect -a top1_pbs.bed -b ../Data/CDS_genes_chr9.bed -wb > pbs_hits.txt
+TOTALW=$(wc -l < pbs_ordenado.tsv); N5=$(( TOTALW / 20 ))
+echo "Ventanas: $TOTALW. Top 5% = $N5 ventanas"
+head -n $N5 pbs_ordenado.tsv | awk -v OFS='\t' '{print $1, $2-1, $3, $4}' > top5_pbs.bed
+bedtools intersect -a top5_pbs.bed -b ../Data/CDS_genes_chr9.bed -wb > pbs_hits.txt
 cut -f 8 pbs_hits.txt | sort -u > genes_candidatos_pbs.txt
 wc -l genes_candidatos_pbs.txt
 ```
 
+**El pico de RAiSD en 9,9 Mb.** En el Taller 1 vimos que es una región de baja diversidad en **todas** las poblaciones. ¿Qué PBS tiene?
+
+```bash
+cd ~/Day05_Seleccion/Resultados
+awk '$2 >= 9850001 && $2 <= 9950001' pbs_santiago.tsv
+```
+
 **Preguntas:**
+- El pico de 9,9 Mb tiene μ alto en RAiSD y PBS cercano a 0. ¿Qué significa?
 - ¿Las ventanas con PBS alto coinciden con los picos de RAiSD en los mismos 20 Mb?
-- Aquí también usamos el top 1% empírico. ¿Cómo calibrarían un umbral neutral para el PBS? (pista: necesitarían un modelo demográfico de **tres** poblaciones)
+- Aquí también usamos un porcentaje empírico (el top 5%). ¿Cómo calibrarían un umbral neutral para el PBS? (pista: necesitarían un modelo demográfico de **tres** poblaciones)
 - Una región puede tener PBS alto sin barrido dentro de Santiago (y al revés). ¿Qué historia biológica produciría cada caso?
 
 **Referencias:** Yi et al. 2010 (*Science*); Korunes & Samuk 2021 (*Mol Ecol Resour*, pixy).

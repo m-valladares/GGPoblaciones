@@ -66,7 +66,11 @@ El SFS es un histograma que dice cuántos sitios del genoma tienen un alelo en 0
   - Nombre del archivo: `_MAFpop0.obs` (*Minor Allele Frequency*).
   - "Doblamos" el histograma porque no distinguimos p de q.
 
-**En este taller usamos el SFS plegado (MAF).** Al construir este SFS, la identidad del grupo externo no era segura. Un error de polarización hace que un sitio con el derivado en 1 copia se cuente como si estuviera en 13 de 14. Eso aparece como una "U" en el extremo derecho del SFS desplegado e infla artificialmente las variantes de alta frecuencia. El SFS plegado es robusto a ese error.
+**En este taller usamos el SFS plegado (MAF).** Para desplegar un SFS hay que saber, en cada sitio, cuál de los dos alelos es el **ancestral**. Eso se infiere mirando qué alelo tiene una especie cercana (el grupo externo): si el grupo externo tiene una A y nuestras ratas tienen A y G, asumimos que A es el ancestral y G la mutación nueva (derivada).
+
+El problema aparece cuando el grupo externo nos engaña: porque es muy lejano, porque en ese sitio también mutó, o porque está mal alineado. Imaginen un sitio donde la mutación G apareció hace poco y está en 1 de las 14 copias. Si el grupo externo tiene G, el programa cree que el ancestral es G y que la mutación es A, que está en 13 de 14. Un sitio que debía ir en la clase 1 termina en la clase 13. Con muchos sitios así, las clases altas del SFS se llenan y aparece una "U" en el extremo derecho.
+
+Para nuestra rata, el grupo externo disponible no era confiable. El SFS **plegado** evita el problema: en vez de preguntar cuál alelo es el derivado, cuenta el alelo **menos frecuente**. El sitio del ejemplo queda en la clase 1 sea cual sea el ancestral, porque 1 de 14 y 13 de 14 se "doblan" en la misma clase. Se pierde información (no distinguimos variantes derivadas raras de casi fijadas), pero no hay error de polarización.
 
 ### 1.2 ¿Cómo se construyó? ANGSD desde los BAM
 
@@ -113,7 +117,14 @@ Los 14 son copias haploides: **7 individuos diploides × 2**.
 
 ### 1.4 Ejercicio: control de calidad del SFS
 
-En `../Data/Santiago_SFS_sin_filtros.obs` hay un SFS de la **misma población**, construido sin filtros de profundidad, sin `-minInd` y sin excluir parálogos. Comparémoslos:
+En `../Data/Santiago_SFS_sin_filtros.obs` hay un SFS de la **misma población**, construido sin filtros de profundidad, sin `-minInd` y sin excluir parálogos. Comparémoslos.
+
+El script de R hace cinco cosas:
+1. **Lee los dos SFS** (función `lee`): toma la tercera línea del `.obs` (los valores) y la separa en números.
+2. **Pliega el SFS sin filtros** (función `plegar`). El antiguo es desplegado (clases 0 a 14) y el corregido es plegado (0 a 7). Para compararlos, sumamos cada clase *i* con su espejo *n − i*: la 1 con la 13, la 2 con la 12, y así. La 7 (n/2) no tiene pareja y queda igual.
+3. **Imprime los monomórficos** (la clase 0) de cada uno, para comparar el denominador.
+4. **Calcula el SFS neutral esperado**: lo que se esperaría en una población de tamaño constante en equilibrio. Para un SFS plegado con n = 14 copias, la clase *i* es proporcional a 1/*i* + 1/(14 − *i*). Es nuestra referencia de "normalidad".
+5. **Grafica la proporción** de sitios en cada clase, solo entre los polimórficos (clases 1 a 7). Usamos proporciones y no conteos porque los SFS tienen distinto número de sitios: así comparamos la **forma** del espectro.
 
 ```bash
 cd ~/Day04_fsc/fsc_taller
@@ -129,10 +140,14 @@ plegar <- function(x) { f <- x[1:(n/2 + 1)]; for (i in 1:(n/2 - 1)) f[i + 1] <- 
 viejo_f <- plegar(viejo)
 
 cat(sprintf("Sitios monomórficos: sin filtros = %s | corregido = %s\n",
-            format(viejo[1], big.mark = "."), format(round(nuevo[1]), big.mark = ".")))
+            format(viejo[1], big.mark = ".", decimal.mark = ","), format(round(nuevo[1]), big.mark = ".", decimal.mark = ",")))
+# SFS neutral esperado (tamaño constante, en equilibrio), plegado
+i <- 1:7; neutro <- ifelse(i < n/2, 1/i + 1/(n - i), 1/i)
 d <- rbind(data.frame(clase = 1:7, prop = viejo_f[2:8] / sum(viejo_f[2:8]), SFS = "Sin filtros"),
-           data.frame(clase = 1:7, prop = nuevo[2:8] / sum(nuevo[2:8]), SFS = "Corregido"))
+           data.frame(clase = 1:7, prop = nuevo[2:8] / sum(nuevo[2:8]), SFS = "Corregido"),
+           data.frame(clase = i, prop = neutro / sum(neutro), SFS = "Neutral esperado"))
 p <- ggplot(d, aes(factor(clase), prop, fill = SFS)) + geom_col(position = "dodge") +
+  scale_fill_manual(values = c("Corregido" = "#F8766D", "Sin filtros" = "#00BFC4", "Neutral esperado" = "grey60")) +
   labs(x = "Copias del alelo menor (de 14)", y = "Proporción de sitios polimórficos",
        title = "Control de calidad del SFS – Santiago") + theme_minimal(base_size = 13)
 ggsave("QC_SFS.png", p, width = 8, height = 5, bg = "white")
@@ -140,6 +155,20 @@ cat("Listo: QC_SFS.png\n")
 EOL
 Rscript qc_sfs.R
 ```
+
+Abran `QC_SFS.png`. Deberían ver algo así:
+
+```text
+Clase           1     2     3     4     5     6     7
+Corregido     0,55  0,12  0,09  0,08  0,07  0,07  0,03
+Sin filtros   0,24  0,19  0,15  0,13  0,12  0,11  0,06
+Neutral       0,34  0,18  0,13  0,11  0,10  0,10  0,04
+```
+
+Tres cosas que mirar:
+- **El SFS sin filtros se parece más al neutral que el corregido.** Esa es la trampa: un SFS con artefactos puede verse "más normal". Tiene menos singletons y más variantes de frecuencia intermedia y alta.
+- **El SFS corregido tiene un exceso fuerte de singletons** (0,55 frente a 0,34 esperado). Puede ser una señal demográfica real, como una expansión, o un efecto de los errores de secuenciación a baja cobertura, que aparecen como singletons falsos. Lo veremos de nuevo al revisar el ajuste de los modelos (sección 4.5).
+- **La diferencia más grande no se ve en el gráfico**, porque no incluye la clase 0: está en el número de monomórficos que imprime el script.
 
 Miren también el SFS sin filtros tal como viene, desplegado:
 
@@ -151,9 +180,10 @@ cat ../Data/Santiago_SFS_sin_filtros.obs
 **Preguntas:**
 
 1. **El denominador.** El SFS sin filtros tiene ~70 veces menos sitios monomórficos (`d0_0`). Si la diversidad por sitio es (sitios variables) / (sitios totales), ¿qué le pasa a π? ¿Y al Ne que estimaría fastsimcoal2?
-2. **La clase central.** En el SFS sin filtros, ¿se ve un exceso en la clase 7 (n/2)? Un sitio que en realidad son **dos copias del genoma** (un parálogo o una duplicación colapsada en la referencia) aparece como heterocigoto en todos los individuos y se acumula justo en n/2.
+2. **Las frecuencias intermedias.** En el SFS sin filtros, las clases 2 a 7 tienen más peso que en el corregido. Un sitio que en realidad son **dos copias del genoma** (un parálogo o una duplicación colapsada en la referencia) aparece como heterocigoto en muchos individuos, y su alelo "menor" queda en frecuencias intermedias, hasta n/2. ¿Qué historia demográfica creería fastsimcoal2 si viera ese exceso?
 3. **El extremo derecho.** En el SFS sin filtros desplegado, las clases 12, 13 y 14 vuelven a subir. ¿Qué error produce esa "U"?
 4. ¿Qué filtros de la sección 1.2 corrigen cada problema?
+5. El SFS sin filtros se parece más al neutral esperado. ¿Significa que es mejor?
 
 > Este es probablemente el paso más importante si van a construir su propio SFS: un SFS con artefactos produce fechas y tamaños poblacionales equivocados **sin dar ningún mensaje de error**.
 
@@ -315,7 +345,7 @@ cat <<EOL > ${POP}_BOT1.est
 1 NANC logunif 10000 2000000 output
 1 NCUR logunif 10000 2000000 output
 1 NBOT logunif 100 100000 output
-1 TBOT unif 10 2000 output
+1 TBOT unif 10 5000 output
 1 LBOT unif 1 100 output
 
 [RULES]
@@ -358,6 +388,8 @@ ls *.tpl *.est
 - **TBOT:** ocurre el cuello de botella (el tamaño se reduce a RESBOT).
 - **TEND:** termina el cuello de botella hacia el pasado (el tamaño vuelve a NANC mediante RESANC).
 - `hide` calcula el parámetro pero no lo muestra en los resultados.
+
+> **Ojo:** los rangos del `.est` definen dónde **empieza** la búsqueda, no un límite estricto. Si el máximo de verosimilitud está fuera del rango, el optimizador puede salir de él. Si sus resultados quedan fuera del rango, o pegados a uno de sus bordes, es una señal de que el rango estaba mal elegido.
 
 ## 3. Ejecución de los modelos
 
@@ -414,7 +446,7 @@ En el `.bestlhoods`:
 
 ### 3.2 ¿Por qué una sola corrida no basta?
 
-El optimizador busca el máximo de verosimilitud partiendo de valores al azar dentro de los rangos del `.est`. Puede quedar atrapado en un **óptimo local**: una "colina" que no es la más alta. Por eso se corre muchas veces de forma independiente y se elige la mejor corrida. En investigación se usan **50–100 réplicas por modelo**; aquí haremos 5.
+El optimizador busca el máximo de verosimilitud partiendo de valores al azar dentro de los rangos del `.est`. Puede quedar atrapado en un **óptimo local**: una "colina" que no es la más alta. Por eso se corre muchas veces de forma independiente y se elige la mejor corrida. En investigación se usan **50–100 réplicas por modelo**; aquí haremos 10.
 
 Hagan la prueba: corran otra vez exactamente el mismo comando en otra carpeta y comparen el MaxEstLhood:
 
@@ -450,7 +482,7 @@ for i in 1 2 3 4 5; do
 done
 ```
 
-Este loop corre las 5 réplicas **una después de la otra**. Puede tardar bastante: no lo corran todavía y vean la siguiente sección.
+Córranlo: tarda menos de un minuto. Este loop corre las 5 réplicas **una después de la otra**. Con 5 réplicas no importa, pero con 100 réplicas, o con modelos más complejos que tardan horas cada uno, esperar a que terminen en fila no es viable. Eso lo resuelve la siguiente sección.
 
 ### 3.4 Escalar: las réplicas en paralelo con SLURM
 
@@ -471,7 +503,7 @@ Lean el script con calma. Las líneas que empiezan con `#SBATCH` le piden recurs
 | `#SBATCH --reservation=mi100_genom` | reserva del curso dentro de esa partición |
 | `#SBATCH` | lo exige la partición mi100; fastsimcoal2 no usa la GPU |
 | `#SBATCH -c 1` / `--mem=2G` / `-t 02:00:00` | 1 núcleo, 2 GB de memoria y máximo 2 horas **por réplica** |
-| `#SBATCH --array=1-5` | crea 5 trabajos; cada uno recibe su número en `$SLURM_ARRAY_TASK_ID` |
+| `#SBATCH --array=1-10` | crea 10 trabajos (10 réplicas); cada uno recibe su número en `$SLURM_ARRAY_TASK_ID` |
 | `#SBATCH -o logs/...` | dónde guardar lo que cada réplica imprime en pantalla |
 
 El resto es **exactamente el cuerpo del loop**: crea la carpeta `repNN` con el número de la réplica, copia los archivos y corre `fsc27`.
@@ -487,7 +519,9 @@ sbatch lanzar_fsc.sh Brasil BOT1
 squeue -u $USER            # ver el avance
 ```
 
-⏳ **Las réplicas siguen corriendo después de la clase.** Mañana, al inicio del día 5, revisamos los resultados. Si algo falla, hay resultados de respaldo:
+Las 40 réplicas (2 poblaciones × 2 modelos × 10) se reparten entre los núcleos del clúster y terminan en unos minutos. Con `squeue -u $USER` vean cuántas quedan; cuando ya no aparezca ninguna, sigan con la sección 4. Lo que cada réplica imprimió queda en `logs/`.
+
+⏳ Si algo falla, o si el clúster está muy ocupado y no terminan, hay resultados de respaldo:
 
 ```bash
 # SOLO si sus réplicas no terminaron:
@@ -498,7 +532,7 @@ squeue -u $USER            # ver el avance
 
 ### 4.1 Elegir la mejor réplica
 
-Primero, juntemos el MaxEstLhood de las 5 réplicas de un modelo. Cada `.bestlhoods` tiene dos líneas (encabezado y valores); buscamos la columna `MaxEstLhood` por su nombre:
+Primero, juntemos el MaxEstLhood de las 10 réplicas de un modelo. Cada `.bestlhoods` tiene dos líneas (encabezado y valores); buscamos la columna `MaxEstLhood` por su nombre:
 
 ```bash
 cd ~/Day04_fsc/fsc_taller
@@ -541,12 +575,16 @@ El modelo con **menor AIC** es el preferido. La diferencia (ΔAIC) indica cuánt
 **Preguntas:**
 - ¿Qué modelo gana en Santiago? ¿Y en Brasil? ¿Por cuánto?
 - Comparen NBOT y TBOT de la mejor réplica de BOT1 entre Santiago y Brasil. ¿Cuál tuvo el cuello de botella más severo? ¿Cuál más reciente? (Recuerden: los tamaños son copias haploides, y el tiempo en años es TBOT × 0,5.)
+- La rata llegó a Sudamérica hace unos 500 años (~1.000 generaciones). ¿El cuello de botella que encontraron calza con esa fecha? Si es mucho más antiguo, ¿qué evento podría estar capturando el modelo?
+- Santiago y Brasil tienen orígenes distintos. Si los parámetros de las dos poblaciones salen casi iguales, ¿es biología (una historia compartida, anterior a la llegada) o el modelo no tiene información para distinguirlas?
 
-> **Cuidado con el AIC.** Los SNPs de un genoma están ligados, así que la verosimilitud es **compuesta**: el AIC sirve para **ordenar** modelos, pero no es una prueba exacta. Para intervalos de confianza se usa **bootstrap por bloques**: remuestrear bloques del genoma, rehacer el SFS y re-estimar los parámetros.
+> **Cuidado con el AIC.** Los SNPs de un genoma están ligados, así que la verosimilitud es **compuesta**: trata como independientes sitios que no lo son, y eso infla las diferencias. En la prueba de este taller, BOT1 le ganó a CONST en Santiago por un ΔAIC de ~22.000, muy por encima del umbral convencional de 10. Esa cifra no significa que BOT1 sea "22.000 veces mejor": el AIC sirve para **ordenar** modelos, pero no es una prueba exacta. Para intervalos de confianza se usa **bootstrap por bloques**: remuestrear bloques del genoma, rehacer el SFS y re-estimar los parámetros.
+>
+> Comparen también **MaxEstLhood** con **MaxObsLhood**. Si la distancia es grande, el mejor modelo ganó, pero sigue lejos de explicar los datos.
 
 ### 4.3 Lo mismo, con un script
 
-Con 2 modelos y 5 réplicas se puede hacer a mano. Con 12 modelos y 100 réplicas por modelo (como en un análisis real), conviene un script que haga exactamente los pasos 4.1 y 4.2:
+Con 2 modelos y 10 réplicas se puede hacer a mano. Con 12 modelos y 100 réplicas por modelo (como en un análisis real), conviene un script que haga exactamente los pasos 4.1 y 4.2:
 
 ```bash
 cd ~/Day04_fsc/fsc_taller
@@ -592,6 +630,8 @@ args <- commandArgs(trailingOnly = TRUE); pop <- args[1]
 lee <- function(f) as.numeric(strsplit(readLines(f)[3], "\\s+")[[1]])
 obs <- lee(paste0(pop, "_MAFpop0.obs"))
 d <- data.frame(clase = 1:7, prop = obs[2:8] / sum(obs[2:8]), SFS = "Observado")
+i <- 1:7; neutro <- ifelse(i < 7, 1/i + 1/(14 - i), 1/i)
+d <- rbind(d, data.frame(clase = i, prop = neutro / sum(neutro), SFS = "Neutral en equilibrio"))
 for (m in c("CONST", "BOT1")) {
   f <- Sys.glob(sprintf("%s_%s/%s_%s_MAFpop0.txt", pop, m, pop, m))
   if (!length(f)) next
@@ -613,6 +653,6 @@ Rscript ajuste.R Brasil
 - Santiago tiene un **exceso fuerte de singletons**. ¿Lo captura el cuello de botella simple, o haría falta un modelo con **expansión** reciente después de la fundación?
 - Si tuvieran que proponer un tercer modelo para Santiago, ¿qué eventos tendría?
 
-> **Importante para el día 5:** el archivo `Santiago_BOT1/Santiago_BOT1.bestlhoods` lo usaremos para simular datos neutrales y calibrar los umbrales de selección. **No lo borren.**
+> **Importante para el día 5:** el archivo `Santiago_BOT1/Santiago_BOT1.bestlhoods` lo usaremos mañana para simular datos neutrales y calibrar los umbrales de selección. **No lo borren.** Asegúrense de haber corrido `resumen_fsc.py` (sección 4.3) antes de terminar hoy: es el que crea esa carpeta.
 
 **Referencias:** Excoffier et al. 2013 (*PLoS Genet*, fastsimcoal2); Korneliussen et al. 2014 (*BMC Bioinformatics*, ANGSD); Yu et al. 2022 (*Nat Commun*); Deinum et al. 2015 (*Mol Biol Evol*).

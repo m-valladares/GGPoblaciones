@@ -11,6 +11,7 @@
 > - Los bloques que dicen `bash` son **comandos**: se copian y se pegan en la terminal.
 > - Los bloques que dicen `text` son **salidas de ejemplo**: **no se copian**, son para comparar con lo que les salga.
 > - Cada bloque que genera archivos parte con `cd ~/Day05_Seleccion/Resultados`. La carpeta `Data/` es del instructor y es de **solo lectura**.
+> - Si después de un comando aparece `Broken pipe` o `write error`, no es un error de sus datos: ocurre cuando `head` ya tiene sus líneas y cierra la conexión antes de que el comando anterior termine de escribir. Pueden ignorarlo.
 
  ---
 
@@ -45,36 +46,6 @@ Deberían ver:
 - `dataset_taller_chr9.vcf.gz` y `allsites_chr9_20Mb.vcf.gz`: las cuatro poblaciones, para el PBS (Taller 3).
 - `CDS_genes_chr9.bed`: coordenadas de las regiones codificantes y el nombre de su gen.
 - `popmap.txt`: población de cada individuo.
-
-### 0.1 ¿Tienen su mejor modelo de ayer?
-
-El umbral neutral se calcula con **la demografía que estimaron ustedes**: la mejor réplica del modelo BOT1 de Santiago. Revisen que exista:
-
-```bash
-ls ~/Day04_fsc/fsc_taller/Santiago_BOT1/Santiago_BOT1.bestlhoods
-```
-
-Si no existe, es porque todavía no corrieron el resumen de las réplicas (Día 4, sección 4.3). Córranlo ahora:
-
-```bash
-cd ~/Day04_fsc/fsc_taller
-python $S/resumen_fsc.py Santiago CONST BOT1
-cd ~/Day05_Seleccion/Resultados
-```
-
-Si sus réplicas no terminaron, usen el respaldo:
-
-```bash
-mkdir -p ~/Day04_fsc/fsc_taller/Santiago_BOT1
-cp ../Data/respaldo/Santiago_BOT1.bestlhoods ~/Day04_fsc/fsc_taller/Santiago_BOT1/
-```
-
-Guardemos la ruta en una variable para no escribirla cada vez:
-
-```bash
-BEST=~/Day04_fsc/fsc_taller/Santiago_BOT1/Santiago_BOT1.bestlhoods
-cat $BEST
-```
 
 ## 1. RAiSD sobre los datos reales
 
@@ -165,11 +136,46 @@ En una población fundadora el problema es peor. Un cuello de botella aumenta la
 
 La solución es preguntar: **¿qué valores de μ produce la demografía sola, sin selección?** Para eso simulamos regiones neutrales con la historia que estimaron ayer y les corremos RAiSD. Lo que salga es la distribución de μ "esperable por azar".
 
-### 2.1 Una réplica a mano
+### 2.1 Los parámetros de la demografía
+
+Para simular datos "como los de Santiago, pero sin selección", necesitamos una historia demográfica: cuántos individuos había, cuándo hubo un cuello de botella, de qué tamaño y por cuánto tiempo. Esa historia ya la tienen: es la que estimaron ayer con fastsimcoal2. Usaremos la **mejor réplica del modelo BOT1 de Santiago**, porque fue el modelo que ganó por AIC.
+
+Revisen que exista:
+
+```bash
+ls ~/Day04_fsc/fsc_taller/Santiago_BOT1/Santiago_BOT1.bestlhoods
+```
+
+Si no existe, es porque todavía no corrieron el resumen de las réplicas (Día 4, sección 4.3). Córranlo ahora:
+
+```bash
+cd ~/Day04_fsc/fsc_taller
+python $S/resumen_fsc.py Santiago CONST BOT1
+cd ~/Day05_Seleccion/Resultados
+```
+
+Si sus réplicas no terminaron, usen el respaldo:
+
+```bash
+mkdir -p ~/Day04_fsc/fsc_taller/Santiago_BOT1
+cp ../Data/respaldo/Santiago_BOT1.bestlhoods ~/Day04_fsc/fsc_taller/Santiago_BOT1/
+```
+
+Guardemos la ruta en una variable para no escribirla cada vez, y miremos el archivo:
+
+```bash
+cd ~/Day05_Seleccion/Resultados
+BEST=~/Day04_fsc/fsc_taller/Santiago_BOT1/Santiago_BOT1.bestlhoods
+cat $BEST
+```
+
+Cada columna es un parámetro que estimaron (NANC, NCUR, NBOT, TBOT, LBOT, TEND). El simulador los va a usar tal cual.
+
+### 2.2 Una réplica a mano
 
 Antes de simular 50 regiones, hagamos **una** y miremos qué pasa en cada paso.
 
-**Paso 1: simular una región neutral.** El script lee sus parámetros de BOT1 y simula con msprime una región de 2 Mb, con 7 individuos (como en Santiago), sin selección:
+**Paso 1: simular una región neutral.**
 
 ```bash
 cd ~/Day05_Seleccion/Resultados
@@ -177,45 +183,56 @@ python $S/umbral_neutral.py simular $BEST 1 sims_prueba
 ```
 
 ```text
-Modelo BOT1 (diploides): NCUR=190,000  NBOT=1,000  NANC=200,000  TBOT=300 gen  TEND=320 gen
-  réplica 1/1: 14,028 SNPs
+Modelo BOT1 (diploides): NCUR=717,642  NBOT=23,576  NANC=228,762  TBOT=2835 gen  TEND=2870 gen  mu=2.96e-09
+  réplica 1/1: 16,590 SNPs
 ```
 
-(Sus números serán otros: son sus parámetros.) Fíjense en que el script **divide los tamaños por 2**: fastsimcoal2 los reporta en copias haploides y msprime los usa en individuos diploides. Los supuestos fijos son:
+(Sus números pueden ser otros: son sus parámetros.)
 
-- μ = 2,96 × 10⁻⁹ por sitio por generación, el mismo de fastsimcoal2.
-- Recombinación = 6 × 10⁻⁹ por sitio por generación (~0,6 cM/Mb, como en el Día 3).
+**¿Qué hace `umbral_neutral.py simular`?** Usa **msprime**, un simulador coalescente: igual que fastsimcoal2, genera la genealogía de las muestras **hacia el pasado**, desde el presente hasta el ancestro común. La diferencia es que aquí no estimamos nada: le damos los parámetros que fastsimcoal2 ya estimó y le pedimos que genere datos. El script hace cuatro cosas:
 
-Abran el script con `cat $S/umbral_neutral.py`: la función `simular` son unas 20 líneas.
+1. **Lee su `.bestlhoods`** y divide los tamaños por 2, porque fastsimcoal2 trabaja en copias haploides y msprime en individuos diploides.
+2. **Construye la misma historia del modelo BOT1**, en tres etapas, de la más reciente a la más antigua:
 
-**Paso 2: mirar la simulación.** Es un VCF común y corriente:
+| Desde el presente hasta… | Tamaño | Línea del script |
+|---|---|---|
+| TBOT generaciones atrás | NCUR / 2 | `add_population(initial_size=ncur)` |
+| entre TBOT y TEND | NBOT / 2 (el cuello) | `add_population_parameters_change(time=tbot, …)` |
+| antes de TEND | NANC / 2 | `add_population_parameters_change(time=tend, …)` |
+
+3. **Simula la genealogía** de 7 individuos (como en Santiago) en una región de 2 Mb, con recombinación de 6 × 10⁻⁹ por sitio por generación (~0,6 cM/Mb, como en el Día 3). Este es el paso clave: fastsimcoal2 asumía sitios independientes (recombinación 0), pero aquí la región está **ligada**. Por eso las simulaciones tienen LD, y RAiSD necesita el LD para calcular μ.
+4. **Pone mutaciones** sobre esa genealogía con μ = 2,96 × 10⁻⁹, la misma de fastsimcoal2, y escribe un VCF.
+
+El resultado es una región que tuvo **exactamente la historia demográfica que ustedes estimaron, pero sin ninguna selección**. Todo lo que RAiSD encuentre en ella es producto de la deriva y de la demografía. Pueden ver el script completo con `cat $S/umbral_neutral.py`.
+
+**Paso 2: mirar la simulación.**
 
 ```bash
 cd ~/Day05_Seleccion/Resultados
-grep -v "^##" sims_prueba/neutral_001.vcf | head -4
-grep -vc "^#" sims_prueba/neutral_001.vcf          # número de SNPs
+grep -v -m 4 "^##" sims_prueba/neutral_001.vcf       # -m 4: grep se detiene a las 4 líneas
+grep -vc "^#" sims_prueba/neutral_001.vcf            # número de SNPs
 ```
 
-¿Cuántos SNPs tiene esta región de 2 Mb? ¿Cuántos tiene en promedio una región de 2 Mb en los datos reales? (pista: `grep -vc "^#" santiago_chr9.vcf`, y el cromosoma mide ~96,7 Mb). Si la simulación tiene muchos más o muchos menos SNPs que los datos, el modelo no está reproduciendo bien la diversidad.
+El VCF simulado se ve igual que uno real, con algunas diferencias: los individuos se llaman `tsk_0` a `tsk_6`, el cromosoma se llama `sim`, y los genotipos usan `|` en vez de `/`, porque la simulación sabe exactamente qué alelo viene de cada cromosoma (están **en fase**). Tampoco tiene datos faltantes ni errores de genotipado.
 
 **Paso 3: correr RAiSD sobre la simulación.** El mismo comando que usamos con los datos reales:
 
 ```bash
 cd ~/Day05_Seleccion/Resultados/sims_prueba
 RAiSD -n neutral_001 -I neutral_001.vcf -f > /dev/null
-sort -k2,2gr RAiSD_Report.neutral_001 | grep -v "^//" | head -3     # los 3 μ más altos
+sort -k2,2gr RAiSD_Report.neutral_001 | awk '!/^\/\// && n++ < 3'     # los 3 μ más altos
 cd ~/Day05_Seleccion/Resultados
 ```
 
-**Paso 4: comparar.** El μ más alto de esta región **neutral**, ¿es mayor o menor que el μ mínimo del top 1% de los datos reales (`echo $TOP1`)?
+`awk '!/^\/\// && n++ < 3'` se salta las líneas que empiezan con `//` e imprime solo las tres primeras.
 
-Si una sola región neutral de 2 Mb ya tiene valores dentro del "top 1%" real, el top 1% está lleno de posiciones que la demografía sola puede producir.
+**Paso 4: comparar.** El μ más alto de esta región **neutral**, ¿es mayor o menor que el μ mínimo del top 1% de los datos reales (`echo $TOP1`)? En la prueba del taller, la réplica neutral llegó a μ = 7,7 y el top 1% real empezaba en 14,1. Con una sola réplica no podemos concluir nada: hacen falta muchas.
 
-### 2.2 Muchas réplicas: el umbral neutral
+### 2.3 Muchas réplicas: el umbral neutral
 
 Una réplica es una sola muestra del azar. Para saber qué tan alto puede llegar μ sin selección, necesitamos muchas. Lo que hicimos a mano lo repetimos **50 veces**: simular, correr RAiSD y guardar los μ.
 
-**Paso 1: simular 50 regiones** (unos 2 minutos):
+**Paso 1: simular 50 regiones** (1–2 minutos):
 
 ```bash
 cd ~/Day05_Seleccion/Resultados
@@ -223,7 +240,7 @@ python $S/umbral_neutral.py simular $BEST 50 sims
 ls sims | head
 ```
 
-**Paso 2: RAiSD sobre cada una.** Es el paso 3 de la sección 2.1, dentro de un loop:
+**Paso 2: RAiSD sobre cada una.** Es el paso 3 de la sección 2.2, dentro de un loop:
 
 ```bash
 cd ~/Day05_Seleccion/Resultados/sims
@@ -245,34 +262,134 @@ cat umbral_neutral.txt
 ```
 
 - **P99 de μ neutral (por sitio):** el valor que supera el 1% de todas las posiciones neutrales. Es el equivalente al top 1%, pero calibrado con su demografía en vez de con los propios datos.
-- **P95 del máximo por réplica (estricto):** de cada región neutral de 2 Mb tomamos su μ más alto; el umbral es el valor que solo el 5% de esas regiones supera. Si una región real lo supera, es más extrema que el 95% de las regiones neutrales.
+- **P95 del máximo por réplica (estricto):** de cada región neutral de 2 Mb tomamos su μ más alto; el umbral es el valor que solo el 5% de esas regiones supera.
 
 > **Para escalar:** en un análisis real se simulan 1.000 réplicas o más, y entonces conviene lanzarlas como un *job array* de SLURM, igual que las réplicas de fastsimcoal2 (Día 4, sección 3.4).
 
 ⏳ Si algo falla, usen el respaldo: `cp ../Data/respaldo/umbral_neutral.txt .`
 
-> **Supuestos explícitos:** la tasa de recombinación es una aproximación para rata, las simulaciones no tienen errores de genotipado (los datos sí), y el modelo BOT1 es una simplificación de la historia de Santiago (¿se acuerdan del exceso de singletons que no ajustaba?). Por eso el umbral es aproximado.
+### 2.4 Aplicar el umbral a los datos reales
 
-### 2.3 Comparar los tres umbrales
+¿Cómo se lee la comparación? Las simulaciones son nuestra **hipótesis nula**: regiones con la historia de Santiago y sin selección.
+
+- Con el **P99**, sin selección esperaríamos que ~1% de las posiciones reales lo superen. Si lo supera mucho más del 1%, los datos tienen más valores extremos de los que explica la demografía. Si lo supera menos del 1%, la simulación produce valores más extremos que los datos.
+- Con el **umbral estricto**, la escala es la región de 2 Mb. El cromosoma 9 tiene ~49 regiones de 2 Mb, así que, sin selección, esperaríamos que ~5% de ellas (unas 2 o 3) tengan al menos un valor sobre el umbral.
 
 ```bash
 cd ~/Day05_Seleccion/Resultados
 P99=$(grep P99 umbral_neutral.txt | cut -f2)
 ESTR=$(grep P95_max umbral_neutral.txt | cut -f2)
 echo "Top 1% empírico:  μ >= $TOP1   -> $N1 posiciones"
-echo "P99 neutral:      μ >= $P99    -> $(awk -v t=$P99 '$3 >= t' raisd.tsv | wc -l) posiciones"
-echo "Estricto (P95):   μ >= $ESTR   -> $(awk -v t=$ESTR '$3 >= t' raisd.tsv | wc -l) posiciones"
+echo "P99 neutral:      μ >= $P99    -> $(awk -v t=$P99 '$3 >= t' raisd.tsv | wc -l) de $TOTAL posiciones (esperado: 1%)"
+
+# Ventanas de 2 Mb con al menos un valor sobre el umbral estricto
+TOTALV=$(awk '{print int($2/2000000)}' raisd.tsv | sort -u | wc -l)
+SOBRE=$(awk -v t=$ESTR '$3 >= t {print int($2/2000000)}' raisd.tsv | sort -u | wc -l)
+echo "Estricto (P95):   μ >= $ESTR -> $SOBRE de $TOTALV ventanas de 2 Mb (esperadas sin selección: $(awk -v n=$TOTALV 'BEGIN{printf "%.1f", n*0.05}'))"
 
 Rscript $S/plot_manhattan.R raisd RAiSD_Report.SANTIAGO - $ESTR ../Data/CDS_genes_chr9.bed
-ls *.png
 ```
 
 En el Manhattan, la línea roja punteada es el top 1% empírico y la azul es el umbral estricto.
 
+En la prueba del taller salió algo así:
+
+```text
+Top 1% empírico:  μ >= 14,07  -> 4.192 posiciones
+P99 neutral:      μ >= 4,89   -> 25.387 de 419.294 posiciones (esperado: 1%)
+Estricto (P95):   μ >= 13,93  -> 48 de 49 ventanas de 2 Mb (esperadas sin selección: 2,5)
+```
+
+**Casi todo el cromosoma supera el umbral.** Un 6% de las posiciones supera el P99 (en vez de 1%), y 48 de 49 regiones de 2 Mb superan el umbral estricto (en vez de 2 o 3). ¿Hay selección en todo el cromosoma? Es muy poco probable. Lo más razonable es que **la simulación no se parece a los datos** en algo importante. Antes de creerle a un umbral, hay que averiguar en qué.
+
+### 2.5 ¿Por qué la simulación no se parece a los datos?
+
+**Primera sospecha: la cantidad de SNPs.** Comparen la densidad de SNPs de los datos y de la simulación:
+
+```bash
+cd ~/Day05_Seleccion/Resultados
+REAL=$(bcftools view -c 1:minor -H santiago_chr9.vcf.gz 2>/dev/null | wc -l)
+echo "Real:     $(( REAL * 2 / 96 )) SNPs por cada 2 Mb (aprox.)"
+echo "Simulado: $(grep -vc '^#' sims/neutral_001.vcf) SNPs en 2 Mb"
+```
+
+En la prueba del taller, la simulación tenía ~16.600 SNPs por cada 2 Mb y los datos ~11.500. ¿Es esa la explicación? Probamos bajar la μ de la simulación para igualar la densidad (el script lo permite con un quinto argumento: `simular $BEST 50 sims_cal 2.06e-9`), y el umbral **bajó**, de 13,9 a 10,4: siguieron 48 de 49 ventanas sobre él. La cantidad de SNPs no es el problema.
+
+**Segunda sospecha: cómo están repartidos los SNPs.** RAiSD usa ventanas de 50 SNPs, y uno de sus tres componentes (la variación) crece con el **ancho físico** de la ventana. Comparemos el ancho de las ventanas de 50 SNPs en los datos y en la simulación:
+
+```bash
+cd ~/Day05_Seleccion/Resultados
+ancho () { grep -v "^#" "$@" | cut -f2 | awk '{p[NR]=$1} END {for (i=1; i<=NR-49; i++) print p[i+49]-p[i]}'; }
+resumen () { sort -n | awk '{a[NR]=$1} END {printf "mediana %d | p99 %d | máximo %d\n", a[int(NR/2)], a[int(NR*0.99)], a[NR]}'; }
+
+echo -n "Real:     "; ancho santiago_chr9.vcf | resumen
+echo -n "Simulado: "; for f in sims/neutral_*.vcf; do ancho $f; done | resumen
+```
+
+```text
+Real:     mediana 4423 | p99 47046 | máximo 245198
+Simulado: mediana 8007 | p99 12614 | máximo 17733
+```
+
+Los datos reales son **más densos** en la mayor parte del cromosoma (mediana de 4,4 kb), pero tienen una cola larga de ventanas enormes: SNPs agrupados y separados por tramos con muy pocos SNPs. En la simulación la densidad es pareja y la ventana más ancha mide 18 kb.
+
+**¿Los picos de RAiSD están en esos tramos?** RAiSD puede reportar sus tres componentes por separado con la opción `-R`:
+
+```bash
+cd ~/Day05_Seleccion/Resultados
+RAiSD -n SANT_R -I santiago_chr9.vcf -R -f > /dev/null
+# Columnas: posición, inicio y fin de la ventana, componentes de variación, SFS y LD, y μ
+# Los 10 μ más altos: posición, ancho de la ventana, los tres componentes y μ
+awk '!/^\/\// {print $1, $3-$2, $4, $5, $6, $7}' RAiSD_Report.SANT_R | sort -k6,6gr | awk 'n++ < 10'
+```
+
+En la prueba del taller, las ventanas de los 10 picos más altos medían **entre 67 y 270 kb**, de 10 a 40 veces la ventana típica (~6 kb), y el componente de variación era de 10 a 40 veces el típico.
+
+**¿Tramo sin datos o tramo sin diversidad?** Un tramo con pocos SNPs puede ser dos cosas muy distintas:
+1. **Un hueco técnico:** la región se filtró (repeticiones, mala mapeabilidad, baja cobertura). No hay SNPs porque **no hay datos**.
+2. **Diversidad baja real:** la región tiene datos, pero casi todos los sitios son monomórficos. Eso sí es compatible con un barrido.
+
+Uno de los picos más altos está en 9,9 Mb, dentro de los primeros 20 Mb, donde tenemos el VCF con **todos los sitios** (también los invariantes). Comparémoslo con una región de control del mismo tamaño:
+
+```bash
+cd ~/Day05_Seleccion/Resultados
+REG=NC_046162.1:9866000-9934000          # la ventana del pico de 9,9 Mb (~68 kb)
+CTRL=NC_046162.1:12000000-12068000       # una región de control del mismo tamaño
+
+for r in $REG $CTRL; do
+  tot=$(bcftools view -H -r $r ../Data/allsites_chr9_20Mb.vcf.gz 2>/dev/null | wc -l)
+  echo "$r  sitios con datos: $tot de 68000"
+done
+
+# SNPs polimórficos en cada población, en el pico y en el control
+for p in santiago brasil argentina madrededios; do
+  awk -v p=$p '$2 == p {print $1}' ../Data/popmap.txt > $p.txt
+  a=$(bcftools view -r $REG  -S $p.txt -c 1:minor -H ../Data/dataset_taller_chr9.vcf.gz 2>/dev/null | wc -l)
+  b=$(bcftools view -r $CTRL -S $p.txt -c 1:minor -H ../Data/dataset_taller_chr9.vcf.gz 2>/dev/null | wc -l)
+  echo -e "$p\tpico: $a\tcontrol: $b"
+done
+```
+
+```text
+NC_046162.1:9866000-9934000  sitios con datos: 64433 de 68000
+NC_046162.1:12000000-12068000  sitios con datos: 67220 de 68000
+santiago        pico: 75        control: 332
+brasil          pico: 73        control: 192
+argentina       pico: 90        control: 644
+madrededios     pico: 39        control: 293
+```
+
+La región **tiene datos** (95% de los sitios), pero tiene **pocos SNPs en todas las poblaciones**, no solo en Santiago. Argentina y Madre de Dios tienen incluso menos diversidad relativa que Santiago. Si fuera un barrido reciente en Santiago, por la invasión, el valle debería ser propio de Santiago.
+
+**Conclusión:** el genoma real tiene regiones con mucha menos diversidad que el promedio, en todas las poblaciones. Puede deberse a baja mutación o recombinación, a selección de fondo (la eliminación constante de mutaciones deletéreas reduce la diversidad de los sitios ligados), o a barridos antiguos, anteriores a la separación de las poblaciones. La simulación neutral reparte la diversidad de forma pareja y no tiene esas regiones, así que el umbral queda demasiado bajo. Para que el umbral funcionara, la simulación tendría que incluir esa heterogeneidad, por ejemplo con un mapa de recombinación real.
+
+> **La lección:** un umbral neutral solo vale si la simulación se parece a los datos, y hay que comprobarlo antes de creerle. "Más extremo que mi simulación neutral" significa "más extremo que **este** modelo neutral".
+
 **Preguntas:**
-- ¿El umbral neutral queda por encima o por debajo del top 1%? ¿Qué significa cada caso?
-- ¿Cuántas regiones sobreviven al umbral estricto? Esas son sus candidatas más robustas.
-- Si hubieran usado el μ del año pasado (2,5 × 10⁻⁸, ~8 veces más alto), las simulaciones tendrían otra cantidad de SNPs. ¿Cambiaría el umbral?
+- ¿Qué fracción de sus posiciones supera el P99 neutral? ¿Cuántas ventanas de 2 Mb superan el umbral estricto? ¿Qué esperarían sin selección?
+- Si el umbral neutral hubiera quedado **por encima** del top 1% empírico, ¿qué significaría para los candidatos del top 1%?
+- Si hubieran usado el μ del año pasado (2,5 × 10⁻⁸, ~8 veces más alto), fastsimcoal2 habría estimado un Ne ~8 veces menor. ¿Cambiaría la cantidad de SNPs simulados? ¿Y la recombinación respecto de la mutación? (pista: el SFS fija θ = 4·Ne·μ; la recombinación por par de bases es fija.)
+- RAiSD en una sola población no distingue un barrido propio de Santiago de una región con baja diversidad en todas las poblaciones. ¿Qué tipo de método haría falta? (Lo veremos en el Taller 3.)
 
 ## 3. Anotación funcional (cruce con genes)
 
@@ -284,6 +401,8 @@ Una lista de coordenadas no dice mucho biológicamente. Necesitamos saber si eso
 2. **En especies no modelo**, si solo tienen un genoma a nivel de *scaffolds* y sin anotación oficial:
    - Tendrán que anotar su genoma con herramientas como MAKER, BRAKER o Augustus.
    - O bien mapear sus lecturas contra el genoma anotado de una especie cercana (por ejemplo, usar *Rattus norvegicus* para estudiar roedores silvestres menos estudiados).
+
+**Ojo con lo que acabamos de ver:** como el umbral neutral queda bajo, la lista de candidatos va a incluir muchas regiones de baja diversidad compartida, no solo barridos de Santiago. Tómenla como una lista de regiones **a revisar**, no como genes bajo selección. En el Taller 3 (PBS) y en el Taller 4 (comparación) veremos cuáles se sostienen.
 
 ```bash
 cd ~/Day05_Seleccion/Resultados

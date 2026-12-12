@@ -3,14 +3,14 @@
 ## Dr. Moisés A. Valladares, Dra. Pamela Morales, Dr. Paulo S. Zepeda, MSc. Gabriela Narváez
 
 ### Fechas: lunes 14 al sábado 19 de diciembre de 2026 (6 días)
-### Horario: 9:30 – 18:00
+### Horario: 9:30 – 17:30
 #### Modalidad: Este curso será realizado de manera presencial.
 #### La asistencia a todas las actividades del curso es obligatoria, incluidas las sesiones teóricas y los talleres prácticos.
 ### Lugar: Universidad del Bío-Bío (UBB), sede Chillán. Las actividades se realizarán en dependencias del Campus Fernando May [Google Maps](https://maps.app.goo.gl/qzuYaDmvs4o8JfNB6) y del Centro de Extensión UBB [Google Maps](https://maps.app.goo.gl/xMyX7q7uzYFXyUTa7).
-#### Plano Campus Fernando May y ubicación de la Sala Alberto Veloso (Actualizar):
+#### Plano Campus Fernando May y ubicación de la Sala LC1 (Laboratorios Centrales):
 
 <p align="center">
-  <img src="Images/Plano_UBB.png" alt="Plano JGM">
+  <img src="Images/Plano_UBB.jpg" alt="Plano Fernando May">
 </p>
 
 

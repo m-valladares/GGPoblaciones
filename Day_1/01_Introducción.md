@@ -45,10 +45,10 @@ El NLHPC nos ha facilitado cuentas para todas/os los estudiantes del curso, a co
 
 | Nombre Estudiante | Usuario asignado |
 |:---------------:|:---------------:|
-| Moisés V.  | student21  |
-| Pamela M.  | student22  |
-| Paulo Z.   | student23  |
-| ...  | studentXX  |
+| Moisés V.  | student24  |
+| Pamela M.  | student28  |
+| Paulo Z.   | student26  |
+| Gabriela N.  | student22  |
 | ...  | studentXX  |
 | ...  | studentXX  |
 

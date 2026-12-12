@@ -10,7 +10,7 @@
 #### Plano Campus Fernando May y ubicación de la Sala Alberto Veloso (Actualizar):
 
 <p align="center">
-  <img src="Images/Plano_GGPoblaciones_2026.png" alt="Plano JGM">
+  <img src="Images/Plano_UBB.png" alt="Plano JGM">
 </p>
 
 

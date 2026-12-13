@@ -6,7 +6,7 @@ El objetivo de esta sesión es familiarizar a las y los participantes con el ent
 
 ## 1. Scripts y automatización
 
-Ahora que ya aprendimos a correr comandos como `squeue`, `grep` o `nano`, podemos unirlos secuencialmente o que interactúen entre sí mediante un **script**. Un script es un archivo de texto que contiene una secuencia de comandos o instrucciones diseñadas para ser ejecutadas por otro programa (usualmente un intérprete, en nuestro caso **Bash**). Podemos pensar en un script como una receta o una lista de tareas que el computador seguirá paso a paso, de principio a fin, sin intervención nuestra una vez que se inicia (i.e. no es interactivo).
+Ahora que ya aprendimos a correr comandos como `grep`, `echo` o `nano`, podemos unirlos secuencialmente o que interactúen entre sí mediante un **script**. Un script es un archivo de texto que contiene una secuencia de comandos o instrucciones diseñadas para ser ejecutadas por otro programa (usualmente un intérprete, en nuestro caso **Bash**). Podemos pensar en un script como una receta o una lista de tareas que el computador seguirá paso a paso, de principio a fin, sin intervención nuestra una vez que se inicia (i.e. no es interactivo).
 
 ¿Qué nos permiten los scripts?
 - Automatización: su propósito principal es automatizar tareas repetitivas. En lugar de escribir 20 comandos manualmente en la terminal, los podemos incluir todos en un script y ejecutar el script una sola vez.
@@ -72,7 +72,7 @@ En la siguiente tabla se muestra la explicación de cada línea del script anter
 
 | Línea | Código | Explicación |
 |:------|:-------|:------------|
-| 1 | `#!/usr/bin/env bash` | *Shebang*: esta es la línea que le dice al sistema operativo que use el intérprete bash para ejecutar los comandos del archivo. |
+| 1 | `#!/bin/bash` | *Shebang*: esta es la línea que le dice al sistema operativo que use el intérprete bash para ejecutar los comandos del archivo. |
 | 2 | `echo "Ejemplo de un loop en bash"` | Muestra el texto "Ejemplo de un loop en bash" en la terminal cuando se ejecute el script. |
 | 3 | `for i in {1..5}; do` | Inicio del bucle `for`: inicia un loop que iterará cinco veces. Define una variable temporal llamada `i` que tomará secuencialmente los valores 1, 2, 3, 4 y 5. La palabra clave `do` indica el inicio de las acciones que se repetirán en cada iteración. |
 | 4 | `echo "Iteración $i"` | Acción del bucle: en cada repetición, este comando `echo` mostrará en pantalla la palabra "Iteración" seguida del valor actual de la variable `i` (que se accede usando `$i`). |
@@ -153,16 +153,16 @@ Como se indicó, VSC puede utilizar varios GB de almacenamiento en sus cuentas s
    - Si no lo han hecho deben seguir las instruciones detallas en la página de [VSC](https://code.visualstudio.com/docs/remote/ssh).
    - A continuación se muestra la opción para conectarse a través de la terminal integrada en VSC:
    ```bash
-   # Reemplacen student21 por su nombre de usuario
-   ssh -p 4603 student21@leftraru.nlhpc.cl
+   # Reemplacen studentXX por su nombre de usuario
+   ssh -p 4603 studentXX@leftraru.nlhpc.cl
    ```
 
-4. (Opcional) Configurar el archivo `~/.ssh/config` para evitar escribir la contraseña:
+4. (Opcional) Configurar el archivo `~/.ssh/config` para no tener que escribir cada vez el servidor, el puerto y el usuario. Con esta configuración basta con escribir `ssh leftraru` (la contraseña se sigue pidiendo; para evitarla se usan llaves SSH, como indica la Wiki del NLHPC):
    ```bash
    Host leftraru
        HostName leftraru.nlhpc.cl
        Port 4603
-       User student21
+       User studentXX
    ```
 
 5. Si realizaron exitosamente la instalación de VSC y el acceso mediante SSH al clúster del NLHPC, podrán abrir carpetas remotas y usar el terminal integrado para ejecutar comandos.
@@ -228,6 +228,8 @@ En `nano` copien y peguen el siguiente texto:
 ```bash
 #!/usr/bin/env bash
 #SBATCH -J test_job
+#SBATCH -p mi100
+#SBATCH --reservation=mi100_genom
 #SBATCH -c 2
 #SBATCH --mem=2G
 #SBATCH -t 00:05:00
@@ -265,6 +267,8 @@ El detalle de los comandos del script es el siguiente:
 | :-------------------------- | :-------------------------------------------------------------------------------------------- |
 | `#!/usr/bin/env bash`       | Línea *shebang* indica que el script debe ejecutarse con bash.                                |
 | `#SBATCH -J test_job`       | Asigna un nombre al trabajo (aparecerá cuando usemos `squeue`).                               |
+| `#SBATCH -p mi100`          | Partición donde correrá el trabajo.                                                           |
+| `#SBATCH --reservation=mi100_genom` | Reserva que el NLHPC creó para el curso dentro de la partición `mi100`.               |
 | `#SBATCH -c 2`              | Solicita 2 CPUs (núcleos).                                                                    |
 | `#SBATCH --mem=2G`          | Solicita 2 GB de memoria RAM.                                                                 |
 | `#SBATCH -t 00:05:00`       | Tiempo máximo permitido (5 minutos).                                                          |
@@ -389,29 +393,29 @@ La segunda opción es ejecutar el script de R mediante SLURM, que es lo recomend
 Como ya vimos la solicitud de recursos a SLURM lo podemos hacer mediante un script de shell (`sbatch`) o, como lo haremos ahora, de forma "interactiva". Para esto, tenemos usar el comando `srun` y distintas opciones o argumentos (comúnmente llamados *flags*) con detalles de lo que solicitaremos.
 
 ```bash
-srun --partition=labs --nodes=1 --cpus-per-task=2 --time=01:00:00 --mem=2G --pty bash
+srun --partition=mi100 --reservation=mi100_genom --nodes=1 --cpus-per-task=2 --time=01:00:00 --mem=2G --pty bash
 ```
 
-En la línea anterior, `srun` es el comando SLURM para ejecutar tareas en un trabajo (*job*) asignado (*allocated*). Además, mediante `--partition=labs` definimos que usaremos la partición `labs` que nos fue asignada por el NLHPC; de la misma forma, usando `--nodes` indicamos en cuántos nodos correremos nuestro trabajo; `--cpus-per-task` indica el número de CPUs requeridas para cada tarea; `--time` es el límite de tiempo para el trabajo (*walltime*); `--mem` es la memoria real solicitada por nodo; `--pty` corre la tarea cero en pseudo-terminal, es decir, asigna una pseudo-terminal al trabajo con la que podremos interactuar. Por último, el comando `bash` (o `/bin/bash`) le indica a SLURM qué programa correr usando los recursos asignados, en este caso le indicamos a SLURM ejecutar el programa Bash (*Bourne Again SHell*). En nuestro ejemplo, hemos solicitado 1 nodo, 2 CPUs por tarea y 2 GB de memoria. Una vez asignados estos recursos, dispondremos de ellos por 1 hora.
+En la línea anterior, `srun` es el comando SLURM para ejecutar tareas en un trabajo (*job*) asignado (*allocated*). Además, mediante `--partition=mi100` definimos la partición y con `--reservation=mi100_genom` usamos la reserva que el NLHPC creó para el curso; de la misma forma, usando `--nodes` indicamos en cuántos nodos correremos nuestro trabajo; `--cpus-per-task` indica el número de CPUs requeridas para cada tarea; `--time` es el límite de tiempo para el trabajo (*walltime*); `--mem` es la memoria real solicitada por nodo; `--pty` corre la tarea cero en pseudo-terminal, es decir, asigna una pseudo-terminal al trabajo con la que podremos interactuar. Por último, el comando `bash` (o `/bin/bash`) le indica a SLURM qué programa correr usando los recursos asignados, en este caso le indicamos a SLURM ejecutar el programa Bash (*Bourne Again SHell*). En nuestro ejemplo, hemos solicitado 1 nodo, 2 CPUs por tarea y 2 GB de memoria. Una vez asignados estos recursos, dispondremos de ellos por 1 hora.
 
 Una vez que corramos el comando `srun`, en la terminal aparecerá algo similar a lo siguiente:
 
 ```bash
-[student21@leftraru2]~% srun --partition=labs --nodes=1 --cpus-per-task=2 --time=01:00:00 --mem=2G --pty bash
-[student21@cn005 ~]$
+[student24@leftraru1]~% srun --partition=mi100 --reservation=mi100_genom --nodes=1 --cpus-per-task=2 --time=01:00:00 --mem=2G --pty bash
+[student24@gn003 ~]$
 ```
 
-La primera línea es el comando `srun`, que se realizó desde la cuenta `student21` en el nodo `leftraru2`, este nodo es uno de los nodos login del clúster (donde **no** se deben ejecutar análisis).  La segunda línea indica que el usuario `student21` ahora se encuentra en el nodo `cn005`, que es uno de los nodos de cómputo que dispone el NLHPC en la partición `labs`.
+La primera línea es el comando `srun`, que se realizó desde la cuenta `student24` en el nodo `leftraru1`, este nodo es uno de los nodos login del clúster (donde **no** se deben ejecutar análisis).  La segunda línea indica que el usuario `student24` ahora se encuentra en el nodo `gn003`, que es el nodo de cómputo reservado para el curso en la partición `mi100`.
 
 ---
-**Comentario:** como el NLHPC nos reservó la partición `labs` que está destinada a cursos y actividades docentes, al usar `srun --partition=labs` automáticamente nos asigna a un nodo de cómputo. Si hubiesemos enviado el job sin indicar la partición `labs` nuestro trabajo hubiese sido enviado a la cola general del clúster. En ese caso en la pantalla aparecería:
+**Comentario:** el NLHPC reservó para el curso el nodo `gn003` (reserva `mi100_genom`), que tiene 128 CPUs y unos 480 GB de RAM. Ese nodo lo compartimos todas y todos los participantes, por eso es importante **pedir solo los recursos que vamos a usar** (en el curso, como máximo 4 CPUs por persona) y salir con `exit` cuando terminemos. Si hubiésemos enviado el job sin indicar la reserva, nuestro trabajo hubiese sido enviado a la cola general del clúster. En ese caso en la pantalla aparecería:
 
 ```bash
 # Esto es solo demostrativo
-[student21@leftraru2]~% srun --nodes=1 --cpus-per-task=2 --time=01:00:00 --mem=2G --pty bash
+[student24@leftraru1]~% srun --nodes=1 --cpus-per-task=2 --time=01:00:00 --mem=2G --pty bash
 srun: job XXXXX queued and waiting for resources
 srun: job XXXXX has been allocated resources
-[student21@mnt015 ~]$
+[student24@mnt015 ~]$
 ```
 
 La segunda línea indica que SLURM asignó nuestra solicitud a un **trabajo** con un código numérico (`job XXXXX` o **JOBID**) y está en espera de recursos. Si el sistema está descongestionado, rápidamente aparecerá la línea 3, donde se indica que a nuestro *job* ya le fueron asignados los recursos solicitados.
@@ -430,7 +434,16 @@ Como ya terminamos de correr nuestro trabajo, lo correcto es terminar el *job* i
 scancel XXXXX
 ```
 
-**En nuestro caso, como estamos usando la partición `labs` que nos asignó el NLHPC, no disponemos de un JOBID. Así que para salir del nodo de cómputo, basta con escribir `exit`.**
+**En una sesión interactiva también tenemos un JOBID**: podemos verlo con `echo $SLURM_JOB_ID` o con `squeue -u $USER`. Sin embargo, para salir del nodo de cómputo y liberar los recursos basta con escribir `exit`, lo que termina el trabajo automáticamente. `scancel` es útil cuando queremos detener un trabajo enviado con `sbatch`, o una sesión que quedó abierta en otra terminal.
+
+<details>
+<summary><strong>Si <code>srun</code> se queda pegado con "step creation temporarily disabled"</strong></summary>
+
+Este mensaje aparece cuando ejecutamos `srun` **estando ya dentro de un nodo de cómputo**. En ese caso, SLURM no crea un trabajo nuevo, sino que intenta usar los recursos del trabajo en el que ya estamos, y como esos recursos están ocupados por nuestra propia sesión, se queda esperando indefinidamente.
+
+Para salir, presionen `Ctrl + C`. Antes de pedir recursos, revisen dónde están con `hostname`: si dice `leftraru1` (o `leftraru2`, etc.) están en el nodo login y pueden usar `srun`; si dice `gn003`, ya están en el nodo de cómputo y pueden trabajar directamente.
+
+</details>
 
 Por último, antes de salir de nuestra sesión, es recomendable cerrar los módulos que cargamos. Esto también es recomendable si se realizarán otros análisis que con módulos que podrían entrar en conflicto. Para cerrar todos los módulos activados se utiliza:
 

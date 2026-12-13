@@ -36,7 +36,7 @@ El **NLHPC (National Laboratory for High Performance Computing)** es el centro n
 
 **Arquitectura general del sistema:**
 ```
-Usuario local (student21) ──▶ Nodo de acceso (login) ──▶ SLURM scheduler ──▶ Nodos de cómputo
+Usuario local (studentXX) ──▶ Nodo de acceso (login) ──▶ SLURM scheduler ──▶ Nodos de cómputo
 ```
 
 ### 2.3 Cuentas personales para el curso
@@ -45,10 +45,10 @@ El NLHPC nos ha facilitado cuentas para todas/os los estudiantes del curso, a co
 
 | Nombre Estudiante | Usuario asignado |
 |:---------------:|:---------------:|
-| Moisés V.  | student21  |
-| Pamela M.  | student22  |
-| Paulo Z.   | student23  |
-| ...  | studentXX  |
+| Moisés V.  | student24  |
+| Pamela M.  | student28  |
+| Paulo Z.   | student26  |
+| Gabriela N.  | student22  |
 | ...  | studentXX  |
 | ...  | studentXX  |
 
@@ -87,11 +87,10 @@ cd Day01
 Volvemos a listar su contenido usando `ls`. Como podemos ver, el directorio está vacío. El siguiente paso es copiar un archivo de ejemplo para comenzar a trabajar durante el taller. En este caso, y también lo haremos en los otros días del curso, copiaremos un archivo que se encuentra en el directorio de otro usuario.
 
 ```bash
-# Muy importante: cambien studentXX por el nombre real de su cuenta.
-cp /home/courses/student21/Day01/documento.txt /home/courses/studentXX/Day01/
+cp /home/courses/student24/Day01/documento.txt /home/courses/${USER}/Day01/
 ```
 
-Este comando copia el archivo `documento.txt` desde la carpeta `Day01` del usuario **student21** hacia la carpeta `Day01` de **su propia cuenta**.
+Este comando copia el archivo `documento.txt` desde la carpeta `Day01` del usuario **student24** hacia la carpeta `Day01` de **su propia cuenta**. La expresión `${USER}` se reemplaza automáticamente por el nombre de su cuenta (lo veremos en detalle al final de esta sesión), así que pueden copiar el comando tal cual.
 
 Finalmente, verificamos que el archivo fue copiado correctamente usando `ls`. Ahora ya disponen de un directorio de trabajo y de un archivo para continuar con el taller.
 
@@ -100,7 +99,7 @@ Finalmente, verificamos que el archivo fue copiado correctamente usando `ls`. Ah
 A continuación se muestran los comandos necesarios para movernos dentro del árbol de directorios o carpetas, además se muestran los comandos más usados para visualizar, crear o eliminar archivos.
 
 ```bash
-whoami                # muetra el usuario logeado
+whoami                # muestra el usuario logeado
 ls                    # listar archivos y carpetas
 ls -lh                # listar archivos con detalles
 pwd                   # mostrar ruta actual (de la carpeta en que estamos)
@@ -116,12 +115,6 @@ rm -r nombre_carpeta  # eliminar carpetas con archivos (usar con precaución)
 Otros comandos de uso común pueden encontrarse en internet si buscan **referencias de comandos UNIX**, o comúnmente llamadas __UNIX *cheat sheets*__.
 
 A continuación se muestran algunos comandos clásicos para renombrar o copiar elementos. Para usarlos es necesario tener un elemento, objeto o documento de interés. En la carpeta `Day01` ahora cuentan con un archivo de prueba llamado `documento.txt` para probar estos comandos.
-
-```bash
-cp -r \
-  /home/courses/student21/Day01/documento.txt \
-  /home/courses/${USER}/Day01/
-```
 
 ```bash
 head documento.txt      # muestra las primeras 10 líneas del archivo
@@ -145,8 +138,7 @@ cp documento.txt copia_de_documento.txt
 Antes de continuar usando `cp`, creamos un directorio llamado `prueba` hacia donde copiaremos nuestro `documento.txt`.
 ```bash
 # Primero nos aseguramos de encontrarnos en el directorio Day01
-# Reemplacen student21 por su nombre de usuario
-cd /home/courses/student21/Day01
+cd /home/courses/${USER}/Day01
 
 # Nos aseguramos de la ruta en la que estamos usando:
 pwd
@@ -160,13 +152,11 @@ ls
 
 - Ahora veremos cómo copiar el documento y pegarlo en otro directorio **manteniendo** el nombre. En este caso lo pegaremos en el directorio que creamos en el paso anterior.
 ```bash
-# Reemplacen student21 por su nombre de usuario
-cp documento.txt /home/courses/student21/Day01/prueba/
+cp documento.txt /home/courses/${USER}/Day01/prueba/
 ```
 - En cambio, para copiar el documento y pegarlo en otro directorio **cambiando** el nombre usamos:
 ```bash
-# Reemplacen student21 por su nombre de usuario
-cp documento.txt /home/courses/student21/Day01/prueba/copia_de_documento_otro_directorio.txt
+cp documento.txt /home/courses/${USER}/Day01/prueba/copia_de_documento_otro_directorio.txt
 ```
 
 Si prestaron atención, se habrán dado cuenta que estos últimos pasos los hicimos estando en el directorio `Day01`, pero enviando los archivos al directorio `prueba`. Para confirmarlo veamos en qué directorio estamos y luego (si es necesario) ingresemos al directorio `prueba`:
@@ -185,13 +175,12 @@ pwd
 cd ..
 ```
 
-El comando `cd ..` se utiliza en la línea de comandos para moverse un **nivel hacia arriba** en la estructura de directorios. En sistemas tipo Linux, los directorios están organizados de forma jerárquica (como un árbol), y `..` representa siempre el directorio superior del directorio actual. Por ejemplo, si estamos ubicados en `/home/courses/student21/Day01/prueba`, al ejecutar `cd ..` pasaremos a `/home/courses/student21/Day01`. Este comando es fundamental para navegar por el sistema de archivos de manera rápida y eficiente sin necesidad de escribir rutas largas.
+El comando `cd ..` se utiliza en la línea de comandos para moverse un **nivel hacia arriba** en la estructura de directorios. En sistemas tipo Linux, los directorios están organizados de forma jerárquica (como un árbol), y `..` representa siempre el directorio superior del directorio actual. Por ejemplo, si estamos ubicados en `/home/courses/student24/Day01/prueba`, al ejecutar `cd ..` pasaremos a `/home/courses/student24/Day01`. Este comando es fundamental para navegar por el sistema de archivos de manera rápida y eficiente sin necesidad de escribir rutas largas.
 
 - Extra al usar el comando copiar: opción recursiva `-r` o `-R`: esta opción es obligatoria si queremos copiar un directorio completo (carpetas, subcarpetas y todo su contenido).
 ```bash
 # Por ahora no correremos este comando
-# Reemplacen student21 por su nombre de usuario
-# cp -r /home/courses/student21/Day01/ /home/courses/student21/Day02/
+# cp -r /home/courses/${USER}/Day01/ /home/courses/${USER}/Day02/
 ```
 
 ---
@@ -200,13 +189,13 @@ Para mover y renombrar archivos, usamos el comando `mv`. Este comando también n
 
 - La función principal de `mv` es trasladar un archivo o directorio de una ubicación a otra. El archivo original desaparece de su ubicación anterior y aparece en la nueva.
 ```bash
-mv copia_de_documento.txt /home/courses/student21/Day01/prueba/
+mv copia_de_documento.txt /home/courses/${USER}/Day01/prueba/
 ```
 
 También podemos usar `mv` para renombrar archivos o directorios. Si el destino especificado es un nuevo nombre dentro del mismo directorio, el comando funciona como un renombrador. En sistemas Linux/Unix, renombrar un archivo es conceptualmente lo mismo que "moverlo" a un nombre de archivo diferente en la misma ubicación.
 ```bash
 # Haremos estos cambios en los documentos de la carpeta prueba, así que asegurémonos de estar en ese directorio
-cd /home/courses/student21/Day01/prueba
+cd /home/courses/${USER}/Day01/prueba
 
 # Veamos los contenidos de la carpeta:
 ls
@@ -234,8 +223,7 @@ Ahora veamos cómo usar `grep` sin *flags* y luego iremos complejizando el coman
 
 ```bash
 # Primero nos aseguramos de encontrarnos en el directorio Day01
-# Reemplacen student21 por su nombre de usuario
-cd /home/courses/student21/Day01
+cd /home/courses/${USER}/Day01
 
 # Ahora usemos el comando grep:
 grep Ezekiel documento.txt
@@ -291,7 +279,7 @@ echo $ezekiel > ezekiel.txt
 cat ezekiel.txt
 ```
 
-Sin embargo, en algunos casos, al usar `echo` para crear un archivo se puede perder la estructura del archivo. Esto ocurre porque Bash reemplaza los saltos de línea (`\n`) por espacios. Afortunadamente, podemos usar `grep` directamente para guardar el fragmento que nos interesa:
+Sin embargo, al usar `echo $ezekiel` se pierde la estructura del texto: todo queda en una sola línea. Esto ocurre porque, cuando la variable va **sin comillas**, Bash separa su contenido en palabras y los saltos de línea (`\n`) se convierten en espacios. Si la escribimos entre comillas dobles, `echo "$ezekiel"`, los saltos de línea se conservan. Prueben ambas versiones para ver la diferencia. Otra opción es usar `grep` directamente para guardar el fragmento que nos interesa:
 
 ```bash
 grep -m 1 -A 9 Ezekiel documento.txt > ezekiel.txt
@@ -341,7 +329,7 @@ En el comando anterior, la función de cada argumento es:
   - `/ /`: indica el patrón a buscar (un espacio en blanco)
   - `"-"`: indica el texto de reemplazo (un guión)
 - `print`: imprime en pantalla el contenido de la línea actual, después de haber aplicado la sustitución.
-- `~/ezekiel.txt`: es la ruta al archivo de texto que awk va a leer.
+- `ezekiel.txt`: es el archivo de texto que awk va a leer (en el directorio actual).
 
 En caso que queramos aplicar el mismo flujo, pero en la línea 4 del texto usaríamos:
 
@@ -390,7 +378,7 @@ El resultado de estos comandos es distinto para cada persona, ya que depende de 
 Por ejemplo, en lugar de escribir rutas fijas como:
 
 ```bash
-/home/courses/student21/Day02
+/home/courses/student24/Day02
 ```
 
 Podemos usar variables de entorno:

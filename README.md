@@ -3,14 +3,14 @@
 ## Dr. Moisés A. Valladares, Dra. Pamela Morales, Dr. Paulo S. Zepeda, MSc. Gabriela Narváez
 
 ### Fechas: lunes 14 al sábado 19 de diciembre de 2026 (6 días)
-### Horario: 9:30 – 18:00
+### Horario: 9:30 – 17:30
 #### Modalidad: Este curso será realizado de manera presencial.
 #### La asistencia a todas las actividades del curso es obligatoria, incluidas las sesiones teóricas y los talleres prácticos.
 ### Lugar: Universidad del Bío-Bío (UBB), sede Chillán. Las actividades se realizarán en dependencias del Campus Fernando May [Google Maps](https://maps.app.goo.gl/qzuYaDmvs4o8JfNB6) y del Centro de Extensión UBB [Google Maps](https://maps.app.goo.gl/xMyX7q7uzYFXyUTa7).
-#### Plano Campus Fernando May y ubicación de la Sala Alberto Veloso (Actualizar):
+#### Plano Campus Fernando May y ubicación de la Sala LC1 (Laboratorios Centrales):
 
 <p align="center">
-  <img src="Images/Plano_GGPoblaciones_2026.png" alt="Plano JGM">
+  <img src="Images/Plano_UBB.jpg" alt="Plano Fernando May">
 </p>
 
 
@@ -22,7 +22,7 @@ En su tercera edición, el curso incluirá ejemplos de animales y plantas, abord
 
 ## Repositorios del curso
 
-Para el curso hemos dispuesto de dos repositorios donde se alojarán datos, scripts, presentaciones y otros documentos necesarios para las actividades. En este repositorio de **GitHub** estarán disponibles las instrucciones para los talleres y algunos scripts con información necesaria. También tendremos un repositorio en **Dropbox** en el siguiente **link** (*asistentes al curso solicitar el enlace al coordinador del curso*) donde subiremos las presentaciones, referencias y otros documentos que usaremos durante el curso. Ambos repositorios se actualizarán constantemente, así que les recomendamos revisarlos cada día. 
+Para el curso hemos dispuesto de dos repositorios donde se alojarán datos, scripts, presentaciones y otros documentos necesarios para las actividades. En este repositorio de **GitHub** estarán disponibles las instrucciones para los talleres y algunos scripts con información necesaria. También tendremos un repositorio en **Dropbox** en el siguiente ([**link**](https://www.dropbox.com/scl/fo/dpn92r8bephn5v1kooocw/AGpk3GhGQaQNBn6MWCi-elo?rlkey=miaja0m29n9wg5ljfv77wsb04&dl=0)) donde subiremos las presentaciones, referencias y otros documentos que usaremos durante el curso. Ambos repositorios se actualizarán constantemente, así que les recomendamos revisarlos cada día. 
 
 Ambos repositorios estarán disponibles una vez finalizado el curso, tiempo en el que podrán descargar y actualizar los documentos que les sean necesarios. Por último, cabe mencionar que los repositorios fueron diseñados específicamente para las/os asistentes al curso, por ende, les solicitamos no compartir la información y archivos alojados en ellos.
 

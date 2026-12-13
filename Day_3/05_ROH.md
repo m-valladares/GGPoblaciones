@@ -26,7 +26,9 @@ Un ROH (*Run of Homozygosity*) es un tramo largo de ADN donde las dos copias del
 
 > **Recuadro: ¿qué es un Morgan?**
 > El Morgan (M) es la unidad de **distancia genética**, no física. Dos puntos están a **1 centiMorgan (cM)** si, en cada meiosis, hay un 1 % de probabilidad de que ocurra un entrecruzamiento entre ellos. Un Morgan (100 cM) es la distancia en la que se espera, en promedio, un entrecruzamiento por meiosis.
-> Para pasar de distancia genética a física necesitamos la **tasa de recombinación** del organismo. En rata es de ~0,6 cM por megabase (Mb), es decir, 1 cM ≈ 1,7 Mb.
+> Para pasar de distancia genética a física necesitamos la **tasa de recombinación** del organismo. En rata es de ~0,6 cM por megabase (Mb), es decir, 1 cM ≈ 1,7 Mb. Es un promedio de todo el genoma, obtenido de mapas de ligamiento (Jensen-Seaman et al. 2004); la tasa real varía a lo largo de cada cromosoma.
+
+![El cromosoma como una cuerda que se corta en cada meiosis](Images/ROH_cuerda.png)
 
 Si el ancestro común vivió hace *g* generaciones, el segmento pasó por *2g* meiosis (*g* por el lado del padre y *g* por el de la madre). En cada meiosis, la recombinación lo puede cortar, así que su largo esperado es:
 
@@ -121,6 +123,8 @@ Van a ver este aviso cada vez que lean el VCF:
 
 Es solo una advertencia. El encabezado del VCF declara el campo `MQ` (calidad de mapeo) como número entero, cuando en realidad es decimal. No afecta los genotipos ni los análisis de hoy; pueden ignorarla.
 
+También van a ver a veces `Broken pipe` o `write error` después de un comando que termina en `head`. Tampoco es un error: `head` cierra la salida apenas imprime sus líneas, y el comando anterior avisa que no pudo seguir escribiendo.
+
 ## Parte 1: ROH
 
 ### 3. Ejecución de bcftools roh
@@ -185,7 +189,7 @@ sort -k6,6nr output_roh_clean.txt | head -5 | cut -f2-6     # los 5 ROH más lar
 
 Fíjense en dos cosas:
 - **No hay ROH de más de 1 Mb.** No hubo endogamia de las últimas decenas de generaciones en ninguna población (o, a baja cobertura, los errores de genotipo cortaron los ROH largos en pedazos).
-- **Varios de los ROH más largos tienen casi el mismo largo y la misma posición en individuos distintos.** Si fuera endogamia de cada individuo, cada uno tendría sus ROH en lugares distintos. Un ROH compartido por varios individuos apunta a un rasgo de la **región**: baja recombinación, baja diversidad, o un haplotipo que aumentó de frecuencia en la población. Lo revisamos en el caso para discutir, al final de la Parte 1.
+- **Dos de los cinco ROH más largos tienen casi el mismo largo y la misma posición en individuos distintos.** Si fuera endogamia de cada individuo, cada uno tendría sus ROH en lugares distintos. Un ROH compartido por varios individuos apunta a un rasgo de la **región**: baja recombinación, baja diversidad, o un haplotipo que aumentó de frecuencia en la población. Lo revisamos en el caso para discutir, al final de la Parte 1.
 
 > ⚠️ **Ojo con la baja cobertura.** A 1–5× se pierden heterocigotos (se leen como homocigotos), y eso **infla** los ROH. Si sus datos son de baja cobertura, comparen poblaciones con coberturas similares o usen métodos basados en verosimilitudes de genotipo.
 
@@ -379,7 +383,7 @@ Si el individuo con F_ROH alto también tiene la profundidad más baja, sospeche
 
 ### 6. Caso para discutir: un ROH compartido en Madre de Dios
 
-Tres de los cinco ROH más largos están en el mismo lugar (chr9: 91,88–92,45 Mb), en tres individuos de Madre de Dios, y empiezan exactamente en el mismo SNP. ¿Qué está pasando?
+Dos de los cinco ROH más largos están en el mismo lugar (chr9: 91,88–92,40 Mb), en dos individuos de Madre de Dios, y empiezan exactamente en el mismo SNP. ¿Qué está pasando?
 
 **6.1 ¿Quiénes tienen un ROH en esa región?**
 
@@ -615,12 +619,12 @@ Para comparar con el paso 11: las "deletéreas homocigotas" de allá son la suma
 
 ```text
 Sample               Pop       Impacto   het   hom  hom_en_ROH  largo_ROH_Mb
-BT177-S01-002R0038   santiago  HIGH       31    12     6        22.70
-BT177-S01-002R0038   santiago  MODERATE  993   519   226        22.70
-BT177-S01-002R0038   santiago  LOW      1663  1156   544        22.70
+BT177-S01-002R0038   santiago  HIGH       31    12     1        12.09
+BT177-S01-002R0038   santiago  MODERATE  993   519   108        12.09
+BT177-S01-002R0038   santiago  LOW      1663  1156   323        12.09
 ```
 
-12 + 519 = 531 deletéreas homocigotas, de las cuales 6 + 226 = 232 están dentro de ROH. Si el script y el cálculo a mano no coinciden, algo cambió entre los dos (por ejemplo, el archivo de ROH).
+12 + 519 = 531 deletéreas homocigotas, de las cuales 1 + 108 = 109 están dentro de ROH (21 %). De las 1.156 sinónimas homocigotas, 323 están dentro de ROH (28 %). Si el script y el cálculo a mano no coinciden, algo cambió entre los dos (por ejemplo, el archivo de ROH).
 
 ### 13. Comparar poblaciones
 
@@ -685,4 +689,4 @@ Rscript plot_carga.R
 - **Baja cobertura:** los heterocigotos perdidos se leen como homocigotos e **inflan** la carga realizada, igual que inflan los ROH.
 - **Un solo cromosoma y pocos individuos:** con un cromosoma y 5 a 7 individuos por población, las diferencias pueden deberse a pocas regiones o a un individuo. No hacemos pruebas estadísticas aquí; con sus datos, usen el genoma completo.
 
-**Referencias:** Muller 1950 (*Am J Hum Genet*); Crow 1958 (*Hum Biol*); Ceballos et al. 2018 (*Nat Rev Genet*); Szpiech et al. 2013 (*AJHG*); Bertorelle et al. 2022 (*Nat Rev Genet*); Narasimhan et al. 2016 (*Bioinformatics*, bcftools roh); Cingolani et al. 2012 (*Fly*, SnpEff).
+**Referencias:** Muller 1950 (*Am J Hum Genet*); Crow 1958 (*Hum Biol*); Ceballos et al. 2018 (*Nat Rev Genet*); Szpiech et al. 2013 (*AJHG*); Jensen-Seaman et al. 2004 (*Genome Res*); Bertorelle et al. 2022 (*Nat Rev Genet*); Narasimhan et al. 2016 (*Bioinformatics*, bcftools roh); Cingolani et al. 2012 (*Fly*, SnpEff).

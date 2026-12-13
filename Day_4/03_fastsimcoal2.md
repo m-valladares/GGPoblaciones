@@ -11,8 +11,10 @@ Moisés ya mostró métodos **sin modelo** (StairwayPlot, GONE) que describen c�
 
 > **Cómo leer este práctico**
 > - Los bloques que dicen `bash` son **comandos**: se copian y se pegan en la terminal.
-> - Los bloques que dicen `text` o `plaintext` son **salidas de ejemplo** o fragmentos de archivos: **no se copian**.
+> - Los bloques dentro de un recuadro **Note** son **salidas de ejemplo** o fragmentos de archivos: **no se copian**.
 > - Cada bloque que genera archivos parte con `cd ~/Day04_fsc/fsc_taller`. La carpeta `Data/` es del instructor y es de **solo lectura**.
+> - Al pegar un bloque largo (los que escriben archivos con `cat <<EOL`), la terminal a veces muestra el texto desordenado. No es un error: revisen con `ls` que el archivo se haya creado.
+> - La sesión interactiva dura 2 horas. Si se corta (`CANCELLED ... DUE TO TIME LIMIT`), pidan el nodo de nuevo y vuelvan a correr el bloque del ambiente de la sección 0, **incluida la línea `S=...`**: varios comandos la usan.
 
  ---
 
@@ -66,11 +68,11 @@ El SFS es un histograma que dice cuántos sitios del genoma tienen un alelo en 0
   - Nombre del archivo: `_MAFpop0.obs` (*Minor Allele Frequency*).
   - "Doblamos" el histograma porque no distinguimos p de q.
 
-**En este taller usamos el SFS plegado (MAF).** Para desplegar un SFS hay que saber, en cada sitio, cuál de los dos alelos es el **ancestral**. Eso se infiere mirando qué alelo tiene una especie cercana (el grupo externo): si el grupo externo tiene una A y nuestras ratas tienen A y G, asumimos que A es el ancestral y G la mutación nueva (derivada).
+**En este taller usamos el SFS plegado (MAF).** Para desplegar un SFS hay que saber, en cada sitio, cuál de los dos alelos es el **ancestral**. Eso se infiere mirando qué alelo tiene una especie cercana (el grupo externo): si el grupo externo tiene una A y nuestras ratas tienen A y G, asumimos que A es el ancestral y G la mutación nueva (derivada). A este paso se le llama **polarizar**. No hay que confundirlo con **fasear**, que es reconstruir qué alelos van juntos en el mismo cromosoma de un individuo; el SFS no necesita fase.
 
 El problema aparece cuando el grupo externo nos engaña: porque es muy lejano, porque en ese sitio también mutó, o porque está mal alineado. Imaginen un sitio donde la mutación G apareció hace poco y está en 1 de las 14 copias. Si el grupo externo tiene G, el programa cree que el ancestral es G y que la mutación es A, que está en 13 de 14. Un sitio que debía ir en la clase 1 termina en la clase 13. Con muchos sitios así, las clases altas del SFS se llenan y aparece una "U" en el extremo derecho.
 
-Para nuestra rata, el grupo externo disponible no era confiable. El SFS **plegado** evita el problema: en vez de preguntar cuál alelo es el derivado, cuenta el alelo **menos frecuente**. El sitio del ejemplo queda en la clase 1 sea cual sea el ancestral, porque 1 de 14 y 13 de 14 se "doblan" en la misma clase. Se pierde información (no distinguimos variantes derivadas raras de casi fijadas), pero no hay error de polarización.
+Para nuestra rata, la especie más cercana con datos es tan cercana a *R. rattus* que comparte con ella polimorfismos ancestrales: en muchos sitios puede tener cualquiera de los dos alelos, y entonces no dice cuál es el ancestral. El SFS **plegado** evita el problema: en vez de preguntar cuál alelo es el derivado, cuenta el alelo **menos frecuente**. El sitio del ejemplo queda en la clase 1 sea cual sea el ancestral, porque 1 de 14 y 13 de 14 se "doblan" en la misma clase. Se pierde información (no distinguimos variantes derivadas raras de casi fijadas), pero no hay error de polarización.
 
 ### 1.2 ¿Cómo se construyó? ANGSD desde los BAM
 
@@ -158,12 +160,13 @@ Rscript qc_sfs.R
 
 Abran `QC_SFS.png`. Deberían ver algo así:
 
-```text
-Clase           1     2     3     4     5     6     7
-Corregido     0,55  0,12  0,09  0,08  0,07  0,07  0,03
-Sin filtros   0,24  0,19  0,15  0,13  0,12  0,11  0,06
-Neutral       0,34  0,18  0,13  0,11  0,10  0,10  0,04
-```
+> [!NOTE]
+> ```text
+> Clase           1     2     3     4     5     6     7
+> Corregido     0,55  0,12  0,09  0,08  0,07  0,07  0,03
+> Sin filtros   0,24  0,19  0,15  0,13  0,12  0,11  0,06
+> Neutral       0,34  0,18  0,13  0,11  0,10  0,10  0,04
+> ```
 
 Tres cosas que mirar:
 - **El SFS sin filtros se parece más al neutral que el corregido.** Esa es la trampa: un SFS con artefactos puede verse "más normal". Tiene menos singletons y más variantes de frecuencia intermedia y alta.
@@ -216,10 +219,11 @@ El `.tpl` describe la historia **desde el presente (tiempo 0) hacia el pasado**.
 
 Cada evento histórico es una fila con 7 columnas:
 
-```plaintext
-TIEMPO  SRC   SINK  MIG   SIZE    GROWTH  MIG-MAT
-TBOT    0     0     0     RESBOT  0       0
-```
+> [!NOTE]
+> ```plaintext
+> TIEMPO  SRC   SINK  MIG   SIZE    GROWTH  MIG-MAT
+> TBOT    0     0     0     RESBOT  0       0
+> ```
 
 1. **TIEMPO (`TBOT`):** ¿hace cuántas generaciones ocurrió? (contado hacia atrás).
 2. **SRC (*source*) / SINK (destino):** se usan para fusiones de poblaciones. Si la población 0 se une a la 1 hacia el pasado, se pone `0 1`. Aquí es `0 0` porque hay una sola población.
@@ -267,7 +271,7 @@ El `1` al inicio de cada línea indica que el parámetro es entero, y `output` q
 - **Tasa de mutación:** μ = 2,96 × 10⁻⁹ por sitio por generación (Yu et al. 2022, a partir de Deinum et al. 2015, calibrada con la divergencia rata-ratón).
 - **Tiempo generacional:** 0,5 años (2 generaciones por año).
 
-> **¿Por qué importa el μ?** Ne y los tiempos escalan con 1/μ. El año pasado este taller usaba μ = 2,5 × 10⁻⁸, unas 8 veces más: con el mismo SFS, eso da tamaños y tiempos 8 veces menores. El μ no es un detalle: define la escala de toda la historia demográfica.
+> **¿Por qué importa el μ?** Ne y los tiempos escalan con 1/μ. Si usáramos μ = 2,5 × 10⁻⁸ (una tasa habitual en mamíferos, unas 8 veces mayor), el mismo SFS daría tamaños y tiempos 8 veces menores: el Ne de Santiago bajaría de ~190.000 a ~23.000 diploides, y un evento estimado hace 8.000 generaciones quedaría en ~950, justo en la fecha de llegada de la rata. El μ no es un detalle: define la escala de toda la historia demográfica.
 
 Con π ≈ 0,0023 en Santiago: Ne ≈ π / (4μ) ≈ 190.000 diploides, unas 380.000 copias. Por eso los rangos de búsqueda de los tamaños van de 10⁴ a 2 × 10⁶ copias.
 
@@ -425,12 +429,29 @@ fsc27 -t Santiago_CONST.tpl -e Santiago_CONST.est -m -n 1000 -L 10 -M -c 1
 | `-M` | estimar los parámetros por máxima verosimilitud |
 | `-c 1` | número de núcleos |
 
+Al partir, fastsimcoal2 muestra este aviso:
+
+> [!NOTE]
+> ```text
+> WARNING: The [RULES] section is not supported (or read) since version 2.7.
+> ```
+
+Es inofensivo: nuestros `.est` tienen la sección `[RULES]` vacía, y el programa solo avisa que ya no la usa.
+
 Mientras corre, vean en pantalla cómo va probando valores de NCUR y cómo mejora la verosimilitud en cada ciclo. Cuando termine:
 
 ```bash
 ls Santiago_CONST/
 cat Santiago_CONST/Santiago_CONST.bestlhoods
 ```
+
+Deberían ver algo así (los números cambian en cada corrida):
+
+> [!NOTE]
+> ```text
+> NCUR    MaxEstLhood     MaxObsLhood
+> 475818  -6601865.011    -6519875.468
+> ```
 
 fastsimcoal2 creó una carpeta con el nombre del modelo. Los archivos más importantes:
 
@@ -460,7 +481,9 @@ cd ..
 cat prueba_CONST/Santiago_CONST/Santiago_CONST.bestlhoods prueba_CONST_2/Santiago_CONST/Santiago_CONST.bestlhoods
 ```
 
-¿Dieron exactamente lo mismo? Con un solo parámetro (CONST) probablemente quedan muy cerca. Con cinco parámetros (BOT1), las diferencias entre réplicas son mucho mayores.
+¿Dieron exactamente lo mismo? Con un solo parámetro (CONST) probablemente quedan muy cerca. En la prueba de este taller, las dos corridas dieron NCUR = 475.818 y 488.214. Con cinco parámetros (BOT1), las diferencias entre réplicas son mucho mayores.
+
+Miren también la pantalla de la primera corrida: hay ciclos en que el NCUR no cambia, pero la verosimilitud sí (en nuestra prueba, de −6.601.865 a −6.608.173 con el mismo NCUR). Es porque la verosimilitud **no se calcula exactamente**: se estima simulando el SFS esperado, en este caso con solo 1.000 simulaciones. Por eso el MaxEstLhood también tiene ruido, y en investigación se usan muchas más simulaciones (`-n` de 100.000 o más) y se recalcula la verosimilitud de las mejores soluciones antes de comparar modelos.
 
 ### 3.3 Réplicas con un loop
 
@@ -482,7 +505,7 @@ for i in 1 2 3 4 5; do
 done
 ```
 
-Córranlo: tarda menos de un minuto. Este loop corre las 5 réplicas **una después de la otra**. Con 5 réplicas no importa, pero con 100 réplicas, o con modelos más complejos que tardan horas cada uno, esperar a que terminen en fila no es viable. Eso lo resuelve la siguiente sección.
+La opción nueva, `-q`, solo hace que el programa imprima menos en pantalla. Córranlo: tarda menos de un minuto. Este loop corre las 5 réplicas **una después de la otra**. Con 5 réplicas no importa, pero con 100 réplicas, o con modelos más complejos que tardan horas cada uno, esperar a que terminen en fila no es viable. Eso lo resuelve la siguiente sección.
 
 ### 3.4 Escalar: las réplicas en paralelo con SLURM
 
@@ -494,6 +517,8 @@ cp $S/lanzar_fsc.sh .
 cat lanzar_fsc.sh
 ```
 
+No se salten este bloque: si el script no está en la carpeta, `sbatch` responderá `Unable to open file lanzar_fsc.sh`.
+
 Lean el script con calma. Las líneas que empiezan con `#SBATCH` le piden recursos a SLURM:
 
 | Línea | Significado |
@@ -501,7 +526,6 @@ Lean el script con calma. Las líneas que empiezan con `#SBATCH` le piden recurs
 | `#SBATCH -J fsc_taller` | nombre del trabajo (aparece en `squeue`) |
 | `#SBATCH -p mi100` | partición (cola) donde corre |
 | `#SBATCH --reservation=mi100_genom` | reserva del curso dentro de esa partición |
-| `#SBATCH` | lo exige la partición mi100; fastsimcoal2 no usa la GPU |
 | `#SBATCH -c 1` / `--mem=2G` / `-t 02:00:00` | 1 núcleo, 2 GB de memoria y máximo 2 horas **por réplica** |
 | `#SBATCH --array=1-10` | crea 10 trabajos (10 réplicas); cada uno recibe su número en `$SLURM_ARRAY_TASK_ID` |
 | `#SBATCH -o logs/...` | dónde guardar lo que cada réplica imprime en pantalla |
@@ -519,7 +543,16 @@ sbatch lanzar_fsc.sh Brasil BOT1
 squeue -u $USER            # ver el avance
 ```
 
-Las 40 réplicas (2 poblaciones × 2 modelos × 10) se reparten entre los núcleos del clúster y terminan en unos minutos. Con `squeue -u $USER` vean cuántas quedan; cuando ya no aparezca ninguna, sigan con la sección 4. Lo que cada réplica imprimió queda en `logs/`.
+Las 40 réplicas (2 poblaciones × 2 modelos × 10) se reparten entre los núcleos del clúster. Con estos datos cada réplica tarda entre 10 y 20 segundos, así que es probable que `squeue` ya no muestre nada cuando lo corran: **no es un error**, es que ya terminaron. Compruébenlo:
+
+```bash
+cd ~/Day04_fsc/fsc_taller
+sacct -u $USER --starttime today --format=JobID,State,Elapsed,ExitCode | grep -v '\.' | tail -n 20
+ls logs/ | wc -l                 # 40 archivos, uno por réplica
+ls Santiago_BOT1_reps/           # rep01 ... rep10
+```
+
+Todas las réplicas deberían decir `COMPLETED` con `ExitCode 0:0`. Lo que cada réplica imprimió queda en `logs/`. En un análisis real, con más simulaciones y ciclos, cada réplica puede tardar horas, y ahí `squeue` sí sirve para ver cuántas quedan.
 
 ⏳ Si algo falla, o si el clúster está muy ocupado y no terminan, hay resultados de respaldo:
 
@@ -541,6 +574,17 @@ for f in ${POP}_${MODEL}_reps/rep*/${POP}_${MODEL}/${POP}_${MODEL}.bestlhoods; d
   awk -v f=$f 'NR==1{for(i=1;i<=NF;i++) if($i=="MaxEstLhood") c=i} NR==2{print f, $c}' $f
 done | sort -k2,2gr
 ```
+
+Deberían ver algo así (sus números serán otros):
+
+> [!NOTE]
+> ```text
+> Santiago_BOT1_reps/rep06/Santiago_BOT1/Santiago_BOT1.bestlhoods -6575149.438
+> Santiago_BOT1_reps/rep09/Santiago_BOT1/Santiago_BOT1.bestlhoods -6582590.740
+> Santiago_BOT1_reps/rep01/Santiago_BOT1/Santiago_BOT1.bestlhoods -6583991.403
+> ...
+> Santiago_BOT1_reps/rep07/Santiago_BOT1/Santiago_BOT1.bestlhoods -6593697.983
+> ```
 
 La primera línea es la mejor réplica (la verosimilitud menos negativa). **¿Cuánto varían entre sí?** Si hubieran corrido solo una réplica, ¿habrían dado con la mejor?
 
@@ -578,7 +622,7 @@ El modelo con **menor AIC** es el preferido. La diferencia (ΔAIC) indica cuánt
 - La rata llegó a Sudamérica hace unos 500 años (~1.000 generaciones). ¿El cuello de botella que encontraron calza con esa fecha? Si es mucho más antiguo, ¿qué evento podría estar capturando el modelo?
 - Santiago y Brasil tienen orígenes distintos. Si los parámetros de las dos poblaciones salen casi iguales, ¿es biología (una historia compartida, anterior a la llegada) o el modelo no tiene información para distinguirlas?
 
-> **Cuidado con el AIC.** Los SNPs de un genoma están ligados, así que la verosimilitud es **compuesta**: trata como independientes sitios que no lo son, y eso infla las diferencias. En la prueba de este taller, BOT1 le ganó a CONST en Santiago por un ΔAIC de ~22.000, muy por encima del umbral convencional de 10. Esa cifra no significa que BOT1 sea "22.000 veces mejor": el AIC sirve para **ordenar** modelos, pero no es una prueba exacta. Para intervalos de confianza se usa **bootstrap por bloques**: remuestrear bloques del genoma, rehacer el SFS y re-estimar los parámetros.
+> **Cuidado con el AIC.** Los SNPs de un genoma están ligados, así que la verosimilitud es **compuesta**: trata como independientes sitios que no lo son, y eso infla las diferencias. En la prueba de este taller, BOT1 le ganó a CONST por un ΔAIC de ~124.000 en Santiago y ~79.000 en Brasil, muy por encima del umbral convencional de 10. Esas cifras no significan que BOT1 sea "124.000 veces mejor": el AIC sirve para **ordenar** modelos, pero no es una prueba exacta. Para intervalos de confianza se usa **bootstrap por bloques**: remuestrear bloques del genoma, rehacer el SFS y re-estimar los parámetros.
 >
 > Comparen también **MaxEstLhood** con **MaxObsLhood**. Si la distancia es grande, el mejor modelo ganó, pero sigue lejos de explicar los datos.
 
@@ -591,6 +635,15 @@ cd ~/Day04_fsc/fsc_taller
 python $S/resumen_fsc.py Santiago CONST BOT1
 python $S/resumen_fsc.py Brasil CONST BOT1
 ```
+
+Deberían ver algo así para Santiago:
+
+> [!NOTE]
+> ```text
+> modelo    k  réplicas    mejor log10L             AIC      ΔAIC    peso
+> BOT1      5        10      -6575149.4      30279692.2       0.0   1.000
+> CONST     1        10      -6602073.0      30403671.6  123979.4   0.000
+> ```
 
 Comprueben que da los mismos AIC que calcularon a mano. El script, además, calcula los **pesos de Akaike** (la probabilidad relativa de cada modelo) y copia la mejor réplica de cada modelo a `Santiago_CONST/`, `Santiago_BOT1/`, etc., que es lo que usaremos para graficar. Ábranlo con `cat $S/resumen_fsc.py`: está comentado.
 
@@ -612,6 +665,8 @@ EOL
 Rscript $S/plot_best_blocks_gg.R modelos_a_graficar.csv 0.5 esquemas
 ls esquemas/
 ```
+
+Si R termina con `There were 12 warnings`, revisen que estén los ocho archivos en `esquemas/`: los avisos son de ggplot y no impiden los gráficos.
 
 Abran los PNG en VS Code. En cada esquema:
 - El **ancho** de cada bloque es proporcional a log₁₀(Ne) y la etiqueta muestra el Ne diploide.
@@ -653,6 +708,105 @@ Rscript ajuste.R Brasil
 - Santiago tiene un **exceso fuerte de singletons**. ¿Lo captura el cuello de botella simple, o haría falta un modelo con **expansión** reciente después de la fundación?
 - Si tuvieran que proponer un tercer modelo para Santiago, ¿qué eventos tendría?
 
+### 4.6 ¿Por qué el cuello cae hace miles de años y no en la colonia?
+
+En los esquemas, el cuello de botella de BOT1 aparece hace varios miles de años, no hace ~500. Si revisan los parámetros, además, NCUR suele salir bastante mayor que NANC, y TBOT a veces se sale del rango del `.est`. Es contraintuitivo, pero tiene explicación, y es probablemente la lección más importante del práctico.
+
+**1. Catorce copias casi no tienen información sobre los últimos 500 años.** En el coalescente el tiempo se mide en unidades de Ne. Con Ne ≈ 190.000 diploides, dos copias tardan en promedio unas 2Ne ≈ 380.000 generaciones en encontrar su ancestro común, y la muestra completa, cerca de 4Ne ≈ 760.000. Las ~1.000 generaciones desde la llegada de la rata son una fracción mínima de ese árbol: casi toda la genealogía de la muestra, y por lo tanto casi todo el SFS, se formó mucho antes de la colonia.
+
+**2. El SFS no mide el tamaño del cuello, sino su intensidad**, que es aproximadamente la duración dividida por el tamaño durante el cuello. Una fundación con muchas ratas, por pocas generaciones, seguida de un crecimiento explosivo y de llegadas repetidas en barcos, apenas pierde diversidad. Es coherente con lo que vieron ayer: no hay ROH largos.
+
+**3. El modelo usa el "cuello" para lo que sí puede ver.** El SFS de Santiago tiene exceso de singletons, y la única forma que tiene BOT1 de producirlos es pasar de una población ancestral pequeña a una actual grande. El optimizador pone ese cambio donde mejor ajusta la forma del espectro, y eso cae hace miles de años. Lo más probable es que capture la historia de la población **fuente** (por ejemplo, la expansión de la rata junto con la agricultura y el comercio en Asia y Europa), no la colonización. Que el modelo se llame "cuello de botella de la invasión" no obliga al optimizador a ponerlo en la invasión.
+
+**Pongámoslo a prueba.** El modelo `BOTCOL` obliga a la fundación a caer en la época colonial (entre 700 y 1.066 generaciones, o sea, entre 1492 y ~1675) y deja que la población crezca de forma exponencial desde la fundación hasta hoy. Tiene los mismos cinco parámetros que BOT1, así que sus verosimilitudes se comparan directamente:
+
+```bash
+cd ~/Day04_fsc/fsc_taller
+for POP in Santiago Brasil; do
+cat <<'EOL' > ${POP}_BOTCOL.est
+// Priors and rules file
+[PARAMETERS]
+//#isInt? #name #dist.#min #max
+1 NANC logunif 10000 2000000 output
+1 NCUR logunif 10000 2000000 output
+1 NBOT logunif 10 100000 output
+1 TBOT unif 700 1066 output bounded
+1 LBOT unif 1 20 output bounded
+
+[RULES]
+
+[COMPLEX PARAMETERS]
+0 TEND = TBOT + LBOT output
+0 RESANC = NANC / NBOT hide
+0 RATIO = NBOT / NCUR hide
+0 GR = log(RATIO) / TBOT output
+EOL
+
+cat <<'EOL' > ${POP}_BOTCOL.tpl
+//Number of population samples (demes)
+1
+//Population effective sizes (number of genes)
+NCUR
+//Sample sizes
+14
+//Growth rates : negative growth implies population expansion
+GR
+//Number of migration matrices
+0
+//historical event: time, source, sink, migrants, new size, new growth rate, migr. matrix
+2 historical event
+TBOT 0 0 0 1 0 0
+TEND 0 0 0 RESANC 0 0
+//Number of independent loci [chromosome]
+1 0
+//Per chromosome: Number of contiguous linkage Block
+1
+//per Block: data type, num loci, rec. rate and mut rate + optional parameters
+FREQ 1 0 2.96e-9 OUTEXP
+EOL
+done
+sbatch lanzar_fsc.sh Santiago BOTCOL
+sbatch lanzar_fsc.sh Brasil BOTCOL
+```
+
+Qué hay de nuevo:
+- **`GR`, la tasa de crecimiento**, se calcula para que la población pase de NBOT en la fundación a NCUR hoy. Es negativa porque fastsimcoal2 lee el tiempo hacia el pasado: hacia atrás, la población se achica.
+- **En `TBOT`** el evento ya no cambia el tamaño (factor `1`, porque el crecimiento ya llevó a la población a NBOT) y detiene el crecimiento (`0`).
+- **`bounded`** obliga al optimizador a quedarse dentro del rango. Sin esa palabra, TBOT se escaparía hacia el pasado, como pasó con BOT1.
+
+Cuando terminen (unos segundos), comparen la mejor réplica de cada modelo:
+
+```bash
+cd ~/Day04_fsc/fsc_taller
+for POP in Santiago Brasil; do for MODEL in CONST BOT1 BOTCOL; do
+  for f in ${POP}_${MODEL}_reps/rep*/${POP}_${MODEL}/${POP}_${MODEL}.bestlhoods; do
+    awk -v f=$f 'NR==1{for(i=1;i<=NF;i++) if($i=="MaxEstLhood") c=i} NR==2{print f, $c}' $f
+  done | sort -k2,2gr | head -1
+done; done
+```
+
+En la prueba de este taller:
+
+> [!NOTE]
+> ```text
+> Población   CONST          BOT1           BOTCOL
+> Santiago    -6.602.073     -6.575.149     -6.599.530
+> Brasil      -7.144.326     -7.127.206     -7.144.342
+> ```
+
+BOTCOL y BOT1 tienen los mismos parámetros, así que el ΔAIC es 2 × ln(10) × la diferencia de log₁₀L: ~112.000 a favor de BOT1 en Santiago y ~79.000 en Brasil. Obligado a ser colonial, el cuello **ajusta casi igual que una población constante**: en Brasil, BOTCOL queda incluso un poco por debajo de CONST. Con el SFS de una sola población, los datos prefieren el evento antiguo y no "ven" la fundación colonial.
+
+Dos cuidados al interpretarlo:
+- `bounded` hace que la búsqueda converja peor, así que con 10 réplicas cortas BOTCOL puede estar algo subestimado. Aun así, la diferencia es enorme.
+- Los singletons, que a baja cobertura incluyen errores de secuenciación, empujan al modelo hacia un tamaño actual grande y un cambio antiguo. Se puede repetir el análisis excluyéndolos: fastsimcoal2 tiene la opción `--nosingleton`.
+
+> **Entonces, ¿cómo se fecha una invasión?** No con una población a la vez. Lo que deja huella fuerte de una colonización no es la pérdida de diversidad dentro de cada población, sino **lo que las poblaciones comparten y lo que no**. Por eso se usan modelos con dos o más poblaciones a la vez, con el SFS conjunto (`_jointMAFpop1_0.obs`): si dos poblaciones se separaron hace 500 años, comparten casi toda su variación; si se fundaron por separado desde orígenes distintos, cada una tiene variación propia. Con pares se pregunta si dos poblaciones comparten fundador o se fundaron por separado; con tríos, en qué orden se fundaron y si alguna es una mezcla de otras. El **orden relativo** de las fundaciones es lo más robusto; las fechas absolutas siguen dependiendo de μ y del tiempo generacional, y se reportan con intervalos de bootstrap. Un modelo con todas las poblaciones a la vez rara vez es viable: se triangula con pares y tríos.
+
+**Preguntas:**
+- ¿Cuántas unidades de log₁₀L pierde BOTCOL frente a BOT1 en su corrida? ¿Y frente a CONST?
+- Si BOTCOL ajusta casi igual que CONST, ¿qué dice eso sobre la información que tiene el SFS de una población acerca de la colonización?
+- Si quisieran probar si Santiago y Brasil comparten fundador, ¿qué esperarían ver en su SFS conjunto si lo comparten? ¿Y si se fundaron por separado?
+
 > **Importante para el día 5:** el archivo `Santiago_BOT1/Santiago_BOT1.bestlhoods` lo usaremos mañana para simular datos neutrales y calibrar los umbrales de selección. **No lo borren.** Asegúrense de haber corrido `resumen_fsc.py` (sección 4.3) antes de terminar hoy: es el que crea esa carpeta.
 
-**Referencias:** Excoffier et al. 2013 (*PLoS Genet*, fastsimcoal2); Korneliussen et al. 2014 (*BMC Bioinformatics*, ANGSD); Yu et al. 2022 (*Nat Commun*); Deinum et al. 2015 (*Mol Biol Evol*).
+**Referencias:** Excoffier et al. 2013 (*PLoS Genet*, fastsimcoal2); Excoffier et al. 2021 (*Bioinformatics*, fastsimcoal2 v2.7); Korneliussen et al. 2014 (*BMC Bioinformatics*, ANGSD); Yu et al. 2022 (*Nat Commun*); Deinum et al. 2015 (*Mol Biol Evol*).

@@ -117,9 +117,10 @@ cut -f2 ../Data/popmap.txt | sort | uniq -c                          # individuo
 
 Van a ver este aviso cada vez que lean el VCF:
 
-```text
-[W::bcf_hdr_check_sanity] MQ should be declared as Type=Float
-```
+> [!NOTE]
+> ```text
+> [W::bcf_hdr_check_sanity] MQ should be declared as Type=Float
+> ```
 
 Es solo una advertencia. El encabezado del VCF declara el campo `MQ` (calidad de mapeo) como número entero, cuando en realidad es decimal. No afecta los genotipos ni los análisis de hoy; pueden ignorarla.
 
@@ -143,9 +144,10 @@ bcftools roh -G30 -e - --ignore-homref -o output_roh_raw.txt ../Data/dataset_tal
 
 Al terminar, bcftools informa algo así:
 
-```text
-Number of lines total/processed: 722689/272224
-```
+> [!NOTE]
+> ```text
+> Number of lines total/processed: 722689/272224
+> ```
 
 El VCF tiene 722.689 SNPs, pero el modelo usó 272.224. La diferencia son los sitios descartados por `--ignore-homref`: aquellos donde el individuo era homocigoto para la referencia. No es un error.
 
@@ -501,9 +503,10 @@ bcftools view -H ../Data/dataset_taller_chr9.ann.vcf.gz | grep "|HIGH|" | head -
 
 Deberían ver algo así (es una salida, **no la copien en la terminal**):
 
-```text
-ANN=G|splice_donor_variant&intron_variant|HIGH|exon-XM_032912646.1-1|GENE_exon-XM_032912646.1-1|transcript|rna-XM_032912646.1|protein_coding|9/41|c.848+2T>C||||||,G|non_coding_transcript_variant|MODIFIER|Tsc2|gene-Tsc2|transcript|XM_032912646.1|protein_coding||||||||WARNING_TRANSCRIPT_NO_START_CODON
-```
+> [!NOTE]
+> ```text
+> ANN=G|splice_donor_variant&intron_variant|HIGH|exon-XM_032912646.1-1|GENE_exon-XM_032912646.1-1|transcript|rna-XM_032912646.1|protein_coding|9/41|c.848+2T>C||||||,G|non_coding_transcript_variant|MODIFIER|Tsc2|gene-Tsc2|transcript|XM_032912646.1|protein_coding||||||||WARNING_TRANSCRIPT_NO_START_CODON
+> ```
 
 `ANN` trae varios campos separados por `|`:
 
@@ -530,12 +533,13 @@ cd ~/Day03_ROH/Resultados
 bcftools query -f '%INFO/ANN\n' ../Data/dataset_taller_chr9.ann.vcf.gz | cut -d'|' -f3 | sort | uniq -c
 ```
 
-```text
-    110 HIGH
-   6491 LOW
-   3846 MODERATE
- 712242 MODIFIER
-```
+> [!NOTE]
+> ```text
+>     110 HIGH
+>    6491 LOW
+>    3846 MODERATE
+>  712242 MODIFIER
+> ```
 
 El 98,6 % de las variantes son MODIFIER: la mayor parte del genoma no codifica proteínas, así que la mayoría de las mutaciones cae en intrones o entre genes. ¿Y por qué hay muchas menos HIGH que LOW? Porque la **selección purificadora** elimina la mayoría de las mutaciones que rompen genes: las pocas que vemos son las que lograron mantenerse.
 
@@ -560,12 +564,13 @@ bcftools query -s $IND -f '%POS\t%INFO/ANN\t[%GT]\n' ../Data/dataset_taller_chr9
 grep -v MODIFIER ${IND}_impacto_gt.tsv | head
 ```
 
-```text
-111024  MODERATE        0/1
-111079  MODERATE        0/1
-111098  LOW     0/1
-...
-```
+> [!NOTE]
+> ```text
+> 111024  MODERATE        0/1
+> 111079  MODERATE        0/1
+> 111098  LOW     0/1
+> ...
+> ```
 
 ¿Qué hace el `awk`? `split($2, a, "|")` corta el campo `ANN` en sus partes separadas por `|` y guarda cada parte en `a`; `a[3]` es el tercer campo, el impacto de la primera anotación.
 
@@ -617,12 +622,13 @@ grep $IND carga_por_individuo.tsv
 
 Para comparar con el paso 11: las "deletéreas homocigotas" de allá son la suma de `hom` de HIGH y MODERATE, y las "dentro de ROH" son la suma de `hom_en_ROH` de HIGH y MODERATE. Por ejemplo:
 
-```text
-Sample               Pop       Impacto   het   hom  hom_en_ROH  largo_ROH_Mb
-BT177-S01-002R0038   santiago  HIGH       31    12     1        12.09
-BT177-S01-002R0038   santiago  MODERATE  993   519   108        12.09
-BT177-S01-002R0038   santiago  LOW      1663  1156   323        12.09
-```
+> [!NOTE]
+> ```text
+> Sample               Pop       Impacto   het   hom  hom_en_ROH  largo_ROH_Mb
+> BT177-S01-002R0038   santiago  HIGH       31    12     1        12.09
+> BT177-S01-002R0038   santiago  MODERATE  993   519   108        12.09
+> BT177-S01-002R0038   santiago  LOW      1663  1156   323        12.09
+> ```
 
 12 + 519 = 531 deletéreas homocigotas, de las cuales 1 + 108 = 109 están dentro de ROH (21 %). De las 1.156 sinónimas homocigotas, 323 están dentro de ROH (28 %). Si el script y el cálculo a mano no coinciden, algo cambió entre los dos (por ejemplo, el archivo de ROH).
 

@@ -449,7 +449,7 @@ Para salir, presionen `Ctrl + C`. Antes de pedir recursos, revisen dónde están
 
 </details>
 
-Por último, antes de salir de nuestra sesión, es recomendable cerrar los módulos que cargamos. Esto también es recomendable si se realizarán otros análisis que con módulos que podrían entrar en conflicto. Para cerrar todos los módulos activados se utiliza:
+Por último, antes de salir de nuestra sesión, es recomendable cerrar (purgar) los módulos que cargamos (podemos ver los módulos cargados con `module list` o `ml`). Este paso también es recomendable si se realizarán otros análisis que con módulos que podrían entrar en conflicto. Para cerrar todos los módulos activados se utiliza:
 
 ```bash
 module purge

@@ -341,6 +341,66 @@ El reporte está organizado en secciones que describen distintos aspectos de la 
 
 En conjunto, estas secciones permiten evaluar de manera detallada y comparativa el impacto del trimming sobre la calidad de los datos, facilitando la validación de los parámetros utilizados y asegurando que las lecturas estén listas para las etapas posteriores del análisis genómico.
 
+#### Leyendo el reporte de `DSTEMU01`
+
+Abran `DSTEMU01.fastp.html` y busquen los siguientes puntos. Los valores son los que obtuvimos al preparar el curso con fastp 1.4.0.
+
+**Summary → General.** fastp detectó por sí solo los adaptadores, sin que se los indicáramos:
+
+```text
+Detected read1 adapter: AGATCGGAAGAGCACACGTCTGAACTCCAGTCA -> Illumina TruSeq Adapter Read 1
+Detected read2 adapter: AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGT -> Illumina TruSeq Adapter Read 2
+```
+
+Los dos comienzan con `AGATCGGAAGAGC`, que es la secuencia que FastQC busca como *Illumina Universal Adapter*: es el mismo adaptador que vimos aumentar hacia el final de las lecturas en el reporte de FastQC. En la sección **Adapters** verán cuántas lecturas tenían cada fragmento del adaptador: algunas tienen solo `A` o `AG` (el adaptador recién empezaba al final de la lectura) y otras la secuencia completa (el fragmento de ADN era mucho más corto que la lectura).
+
+**Before / After filtering.**
+
+| | Antes | Después |
+|:--|:--:|:--:|
+| Lecturas | 7,58 M | 7,54 M (99,5 % pasa los filtros) |
+| Bases | 1,137 G | 1,094 G |
+| Q30 | 98,6 % | 98,6 % |
+| GC | 40,4 % | 40,1 % |
+| Largo medio | 150 pb | 144 pb |
+
+Las lecturas casi no se pierden (0,5 %), pero sí se pierde ~4 % de las **bases**: fastp prefirió **recortar** los extremos con adaptador antes que **descartar** lecturas completas. Ese es el comportamiento que queremos.
+
+**Filtering result.** Indica por qué se descartaron las lecturas que no pasaron:
+
+- `reads with low quality: 0`: ninguna lectura se descartó por mala calidad, porque la calidad ya era muy alta y `--cut_front`/`--cut_tail` recortaron las pocas bases malas de los extremos.
+- `reads with too many N: 16 408` (0,2 %): lecturas con demasiadas bases indeterminadas (`N`).
+- `reads too short: 20 034` (0,3 %): lecturas que quedaron con menos de 50 pb después del recorte (`--length_required 50`), casi siempre porque eran mayoritariamente adaptador.
+
+**Insert size estimation.** El **inserto** es el fragmento de ADN de la mosca que quedó entre los dos adaptadores. fastp lo estima buscando pares de lecturas cuyos extremos se solapan:
+
+```text
+             inserto (ADN de la mosca)
+         |===============================|
+R1  ---------------------->
+                         <---------------------- R2
+```
+
+- Si el inserto mide **más de 150 pb** (el largo de lectura), R1 y R2 nunca llegan al adaptador.
+- Si mide **menos de 150 pb**, cada lectura atraviesa el inserto completo y sigue leyendo el adaptador. **Esas son las lecturas que fastp recortó.**
+
+En `DSTEMU01`, el 31,8 % de los pares no se solapa (insertos de más de ~270 pb) y, entre los que sí se solapan, cerca del 14 % de los pares tiene insertos menores a 150 pb. Esto calza con el ~15 % de lecturas con adaptador recortado y con el FAIL de *Adapter Content* en FastQC. **Ojo:** el valor `Insert size peak: 150` no es el tamaño típico de la librería: fastp solo puede medir insertos que se solapan, y la mayoría son más largos que lo que puede detectar.
+
+**Quality.** La calidad media por posición es ~Q37 de principio a fin, tanto antes como después. En estos datos el trimeo no "mejora" la calidad porque ya era excelente; su efecto principal fue eliminar adaptadores. En las muestras `SRR` (HiSeq 2500), en cambio, sí verán que la curva *After filtering* es más alta en los extremos que la curva *Before filtering*.
+
+<details>
+<summary><strong>¿Por qué FastQC y fastp reportan niveles de duplicación tan distintos?</strong></summary>
+
+FastQC indicaba que, tras eliminar duplicados, quedaría ~87 % de las lecturas (es decir, ~13 % de duplicación), mientras que fastp reporta un `duplication rate` de 3,7 %. No es una contradicción: **miden cosas distintas**.
+
+- **FastQC** analiza cada archivo (R1 o R2) por separado y compara secuencias individuales. Dos lecturas iguales en R1 pueden venir de fragmentos distintos que simplemente comienzan en el mismo lugar, o de un satélite repetido como `CAGA`.
+- **fastp** considera el **par** (R1 + R2): para que dos pares sean duplicados, ambos extremos deben coincidir. Esto se acerca mucho más a lo que es un duplicado de PCR real.
+
+La duplicación que realmente nos importa la mediremos después del mapeo, al marcar duplicados con Picard (Day02_02), porque ahí se usa la posición en el genoma de ambos extremos.
+
+</details>
+
+
 ---
 ### 3.2 Loop usando fastp
 

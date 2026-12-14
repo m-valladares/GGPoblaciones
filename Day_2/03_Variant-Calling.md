@@ -38,12 +38,17 @@ module purge
 module load miniconda3/24.7.1-zen4-5
 
 conda create -n droso_vc \
-  -c bioconda \
   -c conda-forge \
-  freebayes \
+  -c bioconda \
+  "freebayes>=1.3" \
   bcftools \
-  samtools
+  samtools \
+  parallel
 ```
+
+Además de FreeBayes, bcftools y samtools, instalamos **GNU parallel**, que usaremos para analizar varias ventanas del genoma al mismo tiempo.
+
+**¿Por qué `"freebayes>=1.3"`?** Si solo escribimos `freebayes`, conda puede elegir una versión muy antigua (1.0.2, de 2016) para que sea compatible con las versiones más nuevas de samtools y bcftools. Al indicar una versión mínima, obligamos a conda a buscar una combinación que incluya un FreeBayes actual. Es una buena práctica fijar las versiones de los programas clave de un análisis, porque así el resultado es reproducible. Las comillas son necesarias para que la terminal no interprete el símbolo `>` como una redirección.
 
 Activamos el ambiente:
 
@@ -66,6 +71,14 @@ source ~/.bashrc
 ```
 
 Tras estas instrucciones se pueden activar los ambientes nuevamente.
+
+Si la instalación falla o tarda demasiado, pueden usar el ambiente que ya está instalado en la cuenta `student24`, indicando su ruta completa:
+
+```bash
+conda activate /home/courses/student24/.conda/envs/droso_vc
+```
+
+**Ojo:** el script `fbayes_droso.sbatch` activa el ambiente por su nombre (`conda activate droso_vc`). Si usan el ambiente de `student24`, cambien esa línea del script por la ruta completa de arriba.
 
 </details>
 
@@ -114,7 +127,7 @@ awk -v size=150000 '{
 }' /home/courses/${USER}/Day02/REF/Dsuzukii.chrNC_092080.1.fa.fai > /home/courses/${USER}/Day02/REF/regions.txt
 ```
 
-¿Qué contiene regions.txt? Si revisamos este archivo con `head regions.txt`, veremos líneas con el formato Cromosoma:Inicio-Fin (por ejemplo, NC_092080.1:1-150000). Cada una de estas líneas es una de las ventanas definidas y será una tarea independiente para nuestro pipeline.
+¿Qué contiene regions.txt? Si revisamos este archivo con `head regions.txt`, veremos líneas con el formato Cromosoma:Inicio-Fin (por ejemplo, chrNC_092080.1:1-150000). Cada una de estas líneas es una de las ventanas definidas y será una tarea independiente para nuestro pipeline.
 
 
 <details>
@@ -164,11 +177,11 @@ FLAGS="-K -C 1 -F 0.01 --limit-coverage 500"
 
 El detalle de la gestión de recursos y parámetros es el siguiente:
 - `THREADS=4`: Define el número de trabajos simultáneos que ejecutará GNU Parallel. Este valor es coherente con los 4 núcleos solicitados en `#SBATCH -c 4`. En este esquema, cada núcleo se encargará de procesar una ventana genómica independiente de forma completa. Al finalizar una ventana, el núcleo queda libre y parallel le asigna la siguiente automáticamente hasta agotar el archivo regions.txt.
-- `FLAGS`: Aquí agrupamos los parámetros que controlan la sensibilidad del llamado de variantes en FreeBayes:
-  - `-K`: Instruye al programa a reportar sitios monomórficos (posiciones donde no hay variación respecto a la referencia). Esto es útil si luego queremos calcular estadísticas que requieran conocer el total de sitios variantes y no variantes.
-  - `-C 1`: Establece que se requiere al menos 1 lectura (read) apoyando una variante para considerarla.
-  - `-F 0.01`: Define que la frecuencia mínima de la variante debe ser del 1% para ser reportada.
-  - `--limit-coverage 500`: Es una medida de seguridad. Si una región tiene una profundidad de lectura superior a 500x (lo cual suele ocurrir en regiones repetitivas o de baja complejidad), FreeBayes la saltará. Esto evita que el script se quede "atrapado" durante horas procesando una sola región problemática.
+- `FLAGS`: Aquí agrupamos los parámetros que controlan la sensibilidad del llamado de variantes en FreeBayes. Es importante recordar que **nuestros datos de *D. suzukii* son Pool-seq**: cada muestra no es un individuo, sino un *pool* (mezcla) de ADN de 50 a 100 moscas de una misma localidad.
+  - `-K` (`--pooled-continuous`): Le indica a FreeBayes que cada muestra es un pool, por lo que no debe forzar genotipos diploides (0/0, 0/1, 1/1), sino estimar la **frecuencia** del alelo alternativo dentro de cada pool a partir del número de lecturas.
+  - `-C 1`: Establece que se requiere al menos 1 lectura (read) apoyando el alelo alternativo, en al menos una muestra, para considerar el sitio.
+  - `-F 0.01`: Define que el alelo alternativo debe estar en al menos el 1% de las lecturas de una muestra (pool) para ser considerado.
+  - `--limit-coverage 500`: Es una medida de seguridad. Si una posición tiene una profundidad de lectura superior a 500x (lo cual suele ocurrir en regiones repetitivas o de baja complejidad), FreeBayes submuestrea las lecturas hasta ese límite. Esto evita que el script se quede "atrapado" durante horas procesando una sola región problemática.
 
 <details>
 <summary><strong>Nota sobre los parámetros de calidad</strong></summary>
@@ -183,8 +196,8 @@ FLAGS="-K -C 1 -F 0.01 -G 5 -E -1 --limit-coverage 500 -n 4 -m 30 -q 20"
 
 El detalle de estos parámetros es:
 - `-G 5` (Min sum of alt quals): Requiere que la suma de las calidades de las bases que soportan la variante sea al menos 5. Esto ayuda a descartar variantes que solo aparecen en bases de muy mala calidad.
-- `-E -1` (Complex events): Indica cómo tratar eventos complejos. El valor -1 permite a FreeBayes evaluar polimorfismos complejos de manera más flexible, integrando diferentes tipos de variantes (SNPs e Indels) si ocurren en la misma región.
-- `-n 4` (NHot alleles): Limita el número de alelos "calientes" (hot alleles) que se consideran en una posición. Esto evita que el programa consuma demasiada memoria intentando modelar demasiadas variantes raras en un solo sitio.
+- `-E -1` (`--haplotype-length -1`): Desactiva el agrupamiento de variantes cercanas en haplotipos (eventos complejos). Así, cada SNP o indel se reporta por separado, lo que simplifica los análisis poblacionales posteriores.
+- `-n 4` (`--use-best-n-alleles`): Limita a los 4 mejores alelos el número de alelos que se evalúan en una posición. Esto evita que el programa consuma demasiada memoria intentando modelar demasiadas variantes raras en un solo sitio.
 - `-m 30` (Min mapping quality): Excluye del análisis cualquier lectura que tenga una calidad de mapeo inferior a 30. Esto asegura que solo usemos lecturas que se alinearon de forma única y confiable en el genoma.
 - `-q 20` (Min base quality): Solo considera bases con una calidad (Phred score) de al menos 20. Una base con Q20 tiene una probabilidad de error de 1 en 100.
 
@@ -222,15 +235,21 @@ El funcionamiento de este bloque tiene tres componentes clave:
 Sección **concatenación de resultados**, una vez que todas las ventanas individuales han sido procesadas exitosamente, procedemos a unirlas en un único archivo que represente el cromosoma completo. Este paso es similar a armar un rompecabezas donde cada pieza es una de las ventanas de 150 kb que procesamos anteriormente.
 
 ```bash
-BAM_FINAL="${OUT_VCF}/final_chr1_raw.vcf.gz"
+VCF_LIST="${OUT_VCF}/lista_ventanas.txt"
+sed 's/[:-]/_/g; s#^#'"${OUT_VCF}"'/ventana_#; s#$#.vcf.gz#' "${REGIONS}" > "${VCF_LIST}"
 
-bcftools concat -a -Oz -o "${BAM_FINAL}" "${OUT_VCF}"/ventana_*.vcf.gz
-bcftools index -t "${BAM_FINAL}"
+VCF_FINAL="${OUT_VCF}/final_chr1_raw.vcf.gz"
+
+bcftools concat -a -D -f "${VCF_LIST}" -Oz -o "${VCF_FINAL}"
+bcftools index -t "${VCF_FINAL}"
 ```
 
 El detalle de esta operación es el siguiente:
 - `bcftools concat`: Es la herramienta estándar para unir archivos VCF. A diferencia de un comando `cat` normal, bcftools entiende la estructura del archivo (cabeceras y cuerpo) y asegura que el resultado sea un VCF válido.
-  - `-a` (naive concat): Esta opción es clave. Permite una concatenación ultra rápida siempre y cuando los archivos tengan las mismas muestras y estén en orden. Como usamos ventana_*.vcf.gz, el sistema operativo entrega los archivos en orden alfabético/numérico, lo que coincide con el orden genómico del cromosoma.
+  - `VCF_LIST` y `sed`: antes de concatenar, construimos una lista de las ventanas **en el mismo orden de `regions.txt`**, es decir, en orden genómico. No usamos `ventana_*.vcf.gz` porque el sistema operativo ordena los nombres alfabéticamente: `..._1050001_...` quedaría antes que `..._150001_...`.
+  - `-f`: indica el archivo con la lista de VCF que se van a unir.
+  - `-a` (`--allow-overlaps`): permite unir archivos cuyas posiciones podrían solaparse. Requiere que cada archivo tenga su índice `.tbi` (por eso indexamos cada ventana con `tabix`).
+  - `-D` (`--remove-duplicates`): elimina variantes repetidas. Puede ocurrir que un indel que cruza el borde entre dos ventanas sea reportado en ambas.
   - `-Oz`: Indica que la salida debe ser comprimida en formato BGZF (Blocked GNU Zip Format). Este formato es esencial en bioinformática porque permite el acceso aleatorio al archivo sin tener que descomprimirlo entero.
 - Indexado final (`bcftools index -t`): Generamos el índice .tbi para nuestro archivo final. Este índice es el que permite que herramientas de visualización como IGV o programas de filtrado posteriores carguen solo las regiones necesarias del archivo, haciendo que el análisis sea fluido incluso con archivos de varios gigabytes.
 
@@ -238,40 +257,66 @@ El detalle de esta operación es el siguiente:
 <details>
 <summary><strong>El Filtrado de Calidad (Post-procesamiento)</strong></summary>
 
-Tras obtener el archivo VCF concatenado, el siguiente paso en un flujo de trabajo real es el **Filtrado de Variantes**. El objetivo es eliminar falsos positivos causados por errores de secuenciación, mapeos ambiguos o sesgos en la preparación de las librerías. Aunque en este taller no ejecutaremos este paso para conservar los pocos SNPs detectados en nuestro subconjunto de datos, a continuación desglosamos la lógica de un filtrado profesional utilizando bcftools:
+Tras obtener el archivo VCF concatenado, el siguiente paso en un flujo de trabajo real es el **Filtrado de Variantes**. El objetivo es eliminar falsos positivos causados por errores de secuenciación, mapeos ambiguos o sesgos en la preparación de las librerías. A continuación se muestra un filtrado con bcftools ajustado a **nuestros datos de práctica** (4 pools, un solo cromosoma y lecturas submuestreadas). Si les sobra tiempo, pueden correrlo sobre el VCF que copiaremos en la sección 1.6.
 
 ```bash
+THREADS=4
+IN="Dsuzukii_chr1_final.vcf.gz"
+OUT="Dsuzukii_chr1_filtrado.vcf.gz"
+
 bcftools view --threads "${THREADS}" -m2 -M2 -v snps -Ou "${IN}" \
-bcftools filter --threads "${THREADS}" -Ou -i '
+| bcftools filter --threads "${THREADS}" -i '
     QUAL>20 &&
-    INFO/NS>=35 &&
-    INFO/DP>100 && INFO/DP<5000 &&
+    INFO/NS>=4 &&
+    INFO/DP>=8 && INFO/DP<=40 &&
     INFO/SAF[0]>0 && INFO/SAR[0]>0 &&
     INFO/RPR[0]>1 && INFO/RPL[0]>1 &&
     INFO/EPP[0]>0 &&
     INFO/SRP>0 &&
-    ( (1.0*INFO/AO[0])/(INFO/AO[0]+INFO/RO) )>0.01 &&
-    ( (1.0*INFO/AO[0])/(INFO/AO[0]+INFO/RO) )<0.99
-'
+    ( (1.0*INFO/AO[0])/(INFO/AO[0]+INFO/RO) )>0.1 &&
+    ( (1.0*INFO/AO[0])/(INFO/AO[0]+INFO/RO) )<0.9
+' -Oz -o "${OUT}"
+
+bcftools index -t "${OUT}"
+
+# ¿Cuántos sitios había antes y cuántos quedaron?
+bcftools view -H "${IN}" | wc -l
+bcftools view -H "${OUT}" | wc -l
 ```
 
 Explicación de los criterios de filtrado:
-- Restricción de Alelos (`-m2 -M2 -v snps`):
-  - Nos aseguramos de quedarnos únicamente con sitios bialélicos (solo dos alelos posibles) y que sean estrictamente SNPs. Esto facilita los análisis poblacionales posteriores.
-- Calidad y Representatividad (`QUAL > 20 && INFO/NS >= 4`):
-  - `QUAL > 20`: Filtramos sitios con baja confianza estadística (Score Phred).
-  - `NS >= 4`: Exigimos que la variante esté presente en los 4 pools analizados. Si falta información en uno de ellos, descartamos el sitio para mantener la consistencia estadística.
-- Profundidad de Lectura (`DP`):
-  - Ponemos un piso (`DP > 20`) para evitar sitios con poco soporte y un techo (`DP < 500`) para evitar regiones repetitivas o duplicaciones colapsadas que suelen generar falsos SNPs.
-- Sesgo de Hebra y Posición (*Strand & Position Bias*):
-  - `SAF[0]>0 && SAR[0]>0`: Exigimos que el alelo alternativo haya sido leído tanto en la hebra Forward como en la Reverse. Si solo aparece en una hebra, es probable que sea un artefacto técnico.
-  - `RPR[0]>1 && RPL[0]>1`: Verificamos que el alelo alternativo no esté siempre al final o al inicio de los reads, lo cual es un indicador común de errores en los bordes de alineamiento.
-  - `EPP[0]>0`: (End Placement Probability). Es un score de probabilidad que penaliza variantes que ocurren exclusivamente en los extremos de las lecturas.
-  - `SRP>0`: (Strand Reference Probability). Evalúa el balance de hebras, pero aplicado al alelo de referencia. Se usa aquí para asegurar consistencia general en el sitio.
-- Frecuencia Alélica Mínima (MAF-like):
-  - `(1.0*INFO/AO[0])/(INFO/AO[0]+INFO/RO) > 0.01`: Calculamos la proporción de reads del alelo alternativo (AO) respecto al total (AO + RO). Esto actúa como un filtro de frecuencia alélica mínima (1%), eliminando variantes que aparecen tan poco que podrían ser simples errores de la polimerasa.
+- Restricción de alelos (`-m2 -M2 -v snps`):
+  - Nos quedamos únicamente con sitios bialélicos (solo dos alelos posibles) y que sean estrictamente SNPs. Esto facilita los análisis poblacionales posteriores.
+- Calidad y representatividad (`QUAL>20 && INFO/NS>=4`):
+  - `QUAL>20`: filtramos sitios con baja confianza estadística (escala Phred: QUAL 20 equivale a 1% de probabilidad de que el sitio no sea variable).
+  - `NS>=4`: `NS` (*Number of Samples*) es el número de muestras con datos en el sitio. Como tenemos 4 pools, exigimos que los 4 tengan lecturas. Si falta información en uno de ellos, descartamos el sitio, porque no podríamos comparar sus frecuencias alélicas.
+- Profundidad de lectura (`INFO/DP`, suma de las 4 muestras):
+  - En nuestro VCF de práctica, la mediana de la profundidad total es de 13 lecturas por sitio (sumando los 4 pools), es decir, unas 3 lecturas por pool. Pueden comprobarlo con: `bcftools query -f '%INFO/DP\n' Dsuzukii_chr1_final.vcf.gz | sort -n | awk '{a[NR]=$1} END{print a[int(NR/2)]}'`. Ponemos un piso (`DP>=8`, unas 2 lecturas por pool) para evitar sitios con poco soporte y un techo (`DP<=40`, unas 3 veces la mediana) para evitar regiones repetitivas o duplicaciones colapsadas, donde lecturas de distintas partes del genoma se acumulan en un mismo lugar y generan falsos SNPs.
+- Sesgo de hebra y posición (*strand & position bias*):
+  - `SAF[0]>0 && SAR[0]>0`: exigimos que el alelo alternativo haya sido leído tanto en la hebra *forward* (SAF) como en la *reverse* (SAR). Si solo aparece en una hebra, es probable que sea un artefacto técnico.
+  - `RPR[0]>1 && RPL[0]>1`: exigimos que haya lecturas con el alelo alternativo que se ubiquen tanto a la derecha (RPR) como a la izquierda (RPL) de la posición. Si el alelo siempre aparece en un mismo extremo de las lecturas, suele tratarse de errores en los bordes del alineamiento.
+  - `EPP[0]>0` y `SRP>0`: son puntajes de sesgo en escala Phred que calcula FreeBayes (EPP para la posición del alelo alternativo dentro de las lecturas y SRP para el balance de hebras del alelo de referencia). Aquí solo exigimos que estén calculados; en un estudio real se descartan los sitios con valores altos, que indican sesgo.
+- Frecuencia alélica mínima (filtro tipo MAF):
+  - `AO/(AO+RO) > 0.1` y `< 0.9`: calculamos la proporción de lecturas con el alelo alternativo (AO) respecto del total (AO + RO), considerando las 4 muestras. Con una profundidad total de entre 8 y 40 lecturas, un 10% equivale a entre 1 y 4 lecturas: por debajo de eso es difícil distinguir una variante real de un error de secuenciación. El límite superior (90%) elimina sitios donde casi todas las lecturas tienen el alelo alternativo, que no son informativos (o reflejan un error en la referencia).
 
-Conclusión: Filtrar un VCF es un equilibrio constante entre Sensibilidad (no perder variantes reales) y Especificidad (no incluir errores). En el estudio real, estos filtros aseguran que los SNPs analizados representen la biología verdadera de Drosophila suzukii.
+<details>
+<summary><strong>¿Cómo serían estos filtros en un estudio real?</strong></summary>
+
+Los valores que usamos están ajustados a nuestros datos de práctica, que son una pequeña parte de lo que realmente secuenciamos. En un estudio completo (por ejemplo, unos 36 pools de distintas localidades, el genoma completo y mayor cobertura) los umbrales cambian. Un ejemplo de cómo podrían quedar:
+
+```bash
+    QUAL>20 &&
+    INFO/NS>=35 &&                  # al menos 35 de los 36 pools con datos
+    INFO/DP>100 && INFO/DP<5000 &&  # profundidad total sumando todos los pools
+    ...
+    AO/(AO+RO) > 0.01 && < 0.99     # con miles de lecturas, el 1% ya son decenas de lecturas
+```
+
+La lógica es siempre la misma: los umbrales de **NS** dependen del número de muestras, los de **DP** de la cobertura media (piso para descartar sitios con poco soporte y techo de 2 a 3 veces la media), y el de **frecuencia** del número de lecturas que representa ese porcentaje. Por eso, antes de filtrar siempre conviene revisar la distribución de la profundidad (por ejemplo, con `bcftools query -f '%INFO/DP\n'`) en lugar de copiar umbrales de otro estudio.
+
+</details>
+
+Conclusión: Filtrar un VCF es un equilibrio constante entre Sensibilidad (no perder variantes reales) y Especificidad (no incluir errores). Bien elegidos, estos filtros aseguran que los SNPs analizados representen la biología de *Drosophila suzukii* y no artefactos técnicos.
 
 </details>
 
@@ -290,14 +335,14 @@ scancel <JOBID>
 
 ```bash
 cp -r \
-  /home/courses/student21/Day02_Backup/VCF \
+  /home/courses/student24/Day02_Backup/VCF \
   /home/courses/${USER}/Day02/
 ```
 
 Ahora exploraremos el VCF con bcftools, para evitar sorpresas lo haremos en un nodo de cómputo, así que pediremos recursos a SLURM.
 
 ```bash
-srun --partition=labs --nodes=1 --cpus-per-task=8 --time=04:00:00 --mem=8G --pty bash
+srun --partition=mi100 --reservation=mi100_genom --nodes=1 --cpus-per-task=4 --time=04:00:00 --mem=8G --pty bash
 ```
 
 Antes de usar los comandos de bcftools, tenemos que activar el ambiente que contiene a la herramienta, y navegar a la carpeta donde está el VCF.
@@ -309,6 +354,8 @@ cd /home/courses/${USER}/Day02/VCF
 ```
 
 Una vez dentro de la sesión interactiva de srun y con el ambiente activado, utilizaremos bcftools para interrogar al archivo.
+**Nota:** al usar bcftools con este VCF aparecerá la advertencia `[W::bcf_hdr_check_sanity] GQ should be declared as Type=Integer`. Es inofensiva: FreeBayes declara el campo GQ de una forma que no sigue exactamente la especificación del formato VCF, y bcftools solo nos avisa.
+
 1. Ver el encabezado (Header): El encabezado contiene los metadatos: los comandos usados, la referencia y, lo más importante, la definición de todas las etiquetas (como DP, QUAL, AO).
 
 ```bash
@@ -354,7 +401,7 @@ bcftools query -f '%CHROM\t%POS\t%REF\t%ALT\t%INFO/DP[\t%GT\t%DP\t%AD\t%RO\t%QR\
 
 | Etiqueta | Nombre completo | Descripción |
 | :------: | :-------------: | :---------: |
-| GT | Genotype | El genotipo asignado. `0/0` (Ref),  `0/1` (Hete),  `1/1` (Hom Alt) |
+| GT | Genotype | El genotipo asignado (`0/0`, `0/1`, `1/1`). **En datos Pool-seq este campo no representa el genotipo de un individuo**; la información útil es la frecuencia del alelo en el pool, que se calcula con AO / (AO + RO) |
 | DP | Read Depth | Cobertura total de reads en esta posición para la muestra |
 | AD | Allele Depth | Profundidad por alelo. Se reporta como: `n_reads_Ref`, `n_reads_Alt` |
 | RO | Reference Observation | Número de reads que apoyan al alelo de la Referencia |

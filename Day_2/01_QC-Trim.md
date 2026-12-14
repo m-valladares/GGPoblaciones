@@ -15,9 +15,9 @@ cp -r \
 
  ---
 
-## 1. FastQC y MultiQC
+## 1. Preparación
 
-#### 1.1.1 Solicitar recursos usando `srun`
+### 1.1 Solicitar recursos usando `srun`
 
 En primer lugar, para poder correr un análisis en el servidor (o nodo), tenemos que solicitar recursos (CPUs y RAM) al clúster usando **SLURM** (Simple Linux Utility for Resource Management). SLURM es un software que funciona como un gestor de cargas de trabajo (*workload manager*) y planificador de trabajos (*__job__ scheduler*).
 
@@ -44,7 +44,7 @@ Cabe mencionar que en el comando anterior hemos indicado nuestras opciones usand
 **Comentario:** el nodo reservado para el curso (`gn003`) tiene 128 CPUs que compartimos entre todas y todos. Por eso pedimos 4 CPUs por persona y, al terminar, salimos del nodo con `exit` para liberar los recursos.
 
 
-#### 1.1.2 Rutas y carpetas
+### 1.2 Rutas y carpetas
 
 Para simplificar y ayudarnos a no cometer errores en las rutas de las carpetas o archivos, las asignaremos a variables de entorno. Esto lo haremos definiendo una variable (e.g. `BASE`) a la cual se asignaremos un "valor" específico, en este caso el valor será la ruta `"/home/courses/$USER/Day02"`. Luego, podremos usar esa variable durante la sesión interactiva `srun` sin la necesidad de indicar la ruta cada vez. Esta asignación de variables de entorno se puede hacer con rutas (como nuestro caso), elementos, objetos, etc.
 
@@ -63,96 +63,9 @@ mkdir -p "${OUT_QC}" "${OUT_MQC}"
 
 ---
 
-### 1.2 FastQC
+### 1.3 Creación del ambiente de trabajo
 
-En el clúster existe un módulo de FastQC (`FastQC/0.11.9-Java-1.8.0_232-b09-OpenJDK`), pero en el nodo reservado para el curso no funciona: le falta una librería de Perl (`FindBin`). Esto es algo común en HPC: un mismo software puede funcionar en unos nodos y fallar en otros. Por eso, más adelante instalaremos FastQC junto con fastp en un ambiente conda (sección 2.1).
-
-Una vez creado ese ambiente, el comando para correr FastQC sobre todas las muestras sería el siguiente. Usamos las *flags*: (i) que se procesen 4 archivos en paralelo (*threads*, `-t`), y (ii) que los archivos de salida se guarden en la carpeta `OUT_QC` (*output directory*, `-o`). El comando se aplica a todos los archivos de la carpeta `RAW` con extensión `*.fq.gz`.
-
-```bash
-# Requiere el ambiente fastp_trim (sección 2.1). Por ahora no lo corran.
-cd "${RAW}"
-fastqc -t 4 -o "${OUT_QC}" *.fq.gz
-```
-
----
-Previamente corrimos FastQC y los resultados están en `/home/courses/$USER/Day02/QC_pre/fastqc`. Para ver los resultados debemos descargar la carpeta `fastqc` desde Visual Studio Code a nuestro computador. Luego, podemos abrir los archivos `html` usando nuestro explorador preferido.
-
-FastQC ([Andrews, 2010](https://www.bioinformatics.babraham.ac.uk/projects/fastqc/)) es una herramienta de control de calidad que evalúa distintos aspectos de las lecturas de secuenciación (FASTQ) antes de los análisis posteriores. Sus resultados se presentan como una serie de gráficos y estadísticas, cada uno acompañado de un estado (pass, warning o fail).
-
-Los principales módulos que entrega FastQC son:
-- **Basic Statistics:** resumen general del archivo, incluyendo número de lecturas, longitud de las secuencias y contenido global de GC. Sirve como chequeo inicial para verificar que los datos coincidan con lo esperado.
-- **Per Base Sequence Quality:** muestra la distribución de la calidad (Phred) en cada posición de la lectura. Es uno de los gráficos más importantes, ya que permite detectar caídas de calidad hacia los extremos de las reads.
-- **Per Sequence Quality Scores:** evalúa la calidad promedio por lectura completa, útil para identificar si existe un subconjunto de lecturas de muy baja calidad.
-- **Per Base Sequence Content:** indica la proporción de cada nucleótido (A, T, C, G) en cada posición. Desbalances fuertes pueden sugerir sesgos técnicos, especialmente al inicio de las lecturas.
-- **Per Sequence GC Content:** compara la distribución de GC observada con una esperada. Desviaciones importantes pueden indicar contaminación o mezcla de orígenes genómicos.
-- **Sequence Length Distribution:** muestra la longitud de las lecturas. Es especialmente relevante si se han aplicado pasos de trimming o filtrado.
-- **Sequence Duplication Levels:** estima el nivel de duplicación de lecturas, lo que puede reflejar baja complejidad de librería o sobre-amplificación por PCR.
-- **Overrepresented Sequences:** identifica secuencias que aparecen con frecuencia inusualmente alta, comúnmente asociadas a adaptadores, primers o contaminantes.
-- **Adapter Content:** detecta la presencia de adaptadores a lo largo de las lecturas, indicando si es necesario realizar trimming antes del mapeo.
-
-En conjunto, FastQC permite evaluar rápidamente la calidad global de los datos, detectar problemas técnicos comunes y decidir si es necesario aplicar pasos adicionales de limpieza antes de continuar con los análisis genómicos.
-
----
-
-### 1.3 MultiQC
-
-Nuevamente, debemos cargar los módulos necesarios. En este caso, además de MultiQC, necesitamos dos dependencias que cargaremos primero:
-
-```bash
-# Es recomendable purgar los módulos de FastQC
-module purge
-
-# Ahora cargamos los módulos para MultiQC
-module load intel-compilers/2022.0.1 impi/2021.5.0
-module load MultiQC/1.14
-```
-
-Antes de correr MultiQC, volveremos a la carpeta base, así podremos indicar correctamente las rutas de entrada y salida. Luego, para correr MultiQC usaremos el comando `multiqc` usando una *flag* que indica que el reporte de salida con los resultados se guarde en la carpeta `OUT_MQC` (*output directory*, `-o`). Este comando, se correrá usando todos los reportes de FastQC que se encuentran en la carpeta `OUT_QC`.
-
-```bash
-cd "${BASE}"
-multiqc -o "${OUT_MQC}" "${OUT_QC}"
-```
-
-Recuerden que para ver los resultados debemos descargar la carpeta `multiqc` desde Visual Studio Code a nuestro computador. Luego, podemos abrir los archivos `html` usando nuestro explorador preferido.
-
-MultiQC ([Ewels et al., 2016](https://doi.org/10.1093/bioinformatics/btw354)) es una herramienta que integra y resume los resultados de control de calidad generados por múltiples programas (como FastQC y fastp) y por múltiples muestras, en un único reporte HTML. Su objetivo principal es facilitar la comparación entre muestras y obtener una visión global del dataset.
-
-En el contexto del curso, MultiQC se utiliza principalmente para agrupar y sintetizar los resultados de FastQC, evitando revisar archivos individuales uno por uno.
-
-Los principales elementos que entrega MultiQC son:
-- **General Statistics:** una tabla resumen donde cada fila corresponde a una muestra y cada columna a una métrica clave (por ejemplo, número de lecturas, calidad media, porcentaje de GC, niveles de duplicación). Esta tabla permite comparar rápidamente la calidad entre muestras e identificar outliers.
-- **Resumen de estados (pass/warning/fail):** MultiQC consolida los estados de FastQC para cada módulo, lo que ayuda a detectar patrones sistemáticos de advertencias o fallas en varias muestras.
-- **Gráficos agregados de calidad:** combina los gráficos de FastQC (por ejemplo, calidad por base o contenido GC) mostrando distribuciones globales o superpuestas, lo que permite evaluar la consistencia de la calidad a lo largo de todo el conjunto de datos.
-- **Distribución de longitudes de lectura:** muestra de forma comparativa si todas las muestras tienen longitudes similares o si algunas fueron más afectadas por trimming o filtrado.
-- **Duplicación y complejidad:** resume los niveles de duplicación entre muestras, útil para detectar librerías con baja complejidad o problemas de amplificación.
-- **Contenido de adaptadores y secuencias sobre-representadas:** permite evaluar si el trimming fue necesario o efectivo, y si aún persisten señales de adaptadores o contaminantes.
-
-En conjunto, MultiQC transforma múltiples reportes individuales en una visión integrada del control de calidad, facilitando la toma de decisiones sobre limpieza de datos y asegurando consistencia antes de avanzar a etapas como mapeo o llamado de variantes.
-
-
----
-## 2. fastp
-
-El trimming (o trimeo) es el proceso mediante el cual se recortan o eliminan partes no deseadas de las lecturas de secuenciación antes de realizar análisis posteriores, como el mapeo o el llamado de variantes. Su objetivo principal es mejorar la calidad de los datos, reduciendo el impacto de errores técnicos propios del proceso de secuenciación.
-
-Durante la secuenciación, es común que:
-- la calidad de las bases disminuya hacia los extremos de las lecturas
-- queden restos de adaptadores o primers
-- existan bases de muy baja calidad que introducen ruido en los análisis
-
-Si estas regiones no se eliminan, pueden provocar:
-- mapeos incorrectos o ambiguos
-- disminución de la eficiencia de alineamiento
-- falsos positivos en análisis posteriores
-
-Por estas razones, el trimming es un paso estándar en la mayoría de los pipelines genómicos. Existen varios programas para realizar trimming de lecturas, entre ellos Trimmomatic, Cutadapt, Trim Galore y fastp, cada uno con enfoques y características particulares. En este curso utilizaremos **fastp** ([Chen et al., 2018](https://doi.org/10.1093/bioinformatics/bty560)), una herramienta moderna y eficiente que integra en un solo paso el trimming por calidad, la detección y eliminación de adaptadores, y la generación de reportes de control de calidad, lo que la hace especialmente adecuada para flujos de trabajo en HPC y para fines docentes.
-
----
-### 2.1 Creación de ambientes
-
-Antes de comenzar, debemos asegurarnos que contamos con el software fastp. En primer lugar podemos ver si existe un módulo que lo contenga usando:
+Antes de comenzar, debemos asegurarnos de contar con los programas que usaremos hoy: FastQC, MultiQC y fastp. En primer lugar podemos ver si existe un módulo que contenga fastp usando:
 
 ```bash
 module spider fastp
@@ -162,10 +75,12 @@ Dado que no existe el módulo, lo instalaremos en un ambiente (*environment*) us
 
 En este curso, conda se utiliza a través de Miniconda, que es una versión mínima de la plataforma Anaconda. Miniconda incluye únicamente lo esencial (conda y Python), lo que la hace más liviana y adecuada para entornos compartidos como un clúster. A partir de Miniconda, los ambientes se crean indicando un nombre y luego se activan cuando se quiere trabajar dentro de ellos. En la práctica, el flujo de trabajo consiste en: cargar Miniconda (mediante un módulo del clúster), crear un ambiente para una tarea específica, activar ese ambiente, instalar los programas necesarios y ejecutar el análisis. Al terminar, el ambiente puede desactivarse, dejando el sistema limpio para la siguiente etapa. El uso de ambientes es una buena práctica en genómica y en HPC, ya que facilita la reproducibilidad, reduce errores por incompatibilidades de software y permite que distintos usuarios trabajen de forma independiente dentro de un mismo clúster.
 
-Para evitar conflictos de software y asegurar reproducibilidad, fastp se instalará dentro de un ambiente conda específico. En este caso, utilizaremos Miniconda provista como módulo por el cluster. Primero, cargamos el módulo de Miniconda:
+En el caso de FastQC, el clúster sí tiene un módulo (`FastQC/0.11.9-Java-1.8.0_232-b09-OpenJDK`), pero en el nodo reservado para el curso no funciona: le falta una librería de Perl (`FindBin`). Esto es algo común en HPC: un mismo software puede funcionar en unos nodos y fallar en otros. Por eso, instalaremos **FastQC, MultiQC y fastp juntos** en un mismo ambiente conda.
+
+Para evitar conflictos de software y asegurar reproducibilidad, estos programas se instalarán dentro de un ambiente conda específico. En este caso, utilizaremos Miniconda provista como módulo por el cluster. Primero, cargamos el módulo de Miniconda:
 
 ```bash
-# No olviden purgar los módulos anteriores
+# Partimos con una sesión limpia de módulos
 module purge
 
 # Ahora cargamos el módulo que nos interesa
@@ -175,14 +90,16 @@ module load miniconda3/24.7.1-zen4-5
 Luego, creamos un nuevo ambiente llamado `fastp_trim`:
 
 ```bash
-conda create -n fastp_trim -c conda-forge -c bioconda fastp fastqc
+conda create -n fastp_trim -c conda-forge -c bioconda fastp fastqc multiqc
 ```
 
 Aquí:
 - `-n` le indica a conda el nombre del ambiente
-- `fastp_trim` es un nombre descriptivo asociado al trimeo de lecturas
+- `fastp_trim` es un nombre descriptivo asociado al control de calidad y trimeo de lecturas
 - `-c conda-forge -c bioconda` indica los repositorios (canales) desde donde se descargan los programas; el orden es importante para evitar conflictos
-- `fastp fastqc` son los programas que se instalarán en el ambiente
+- `fastp fastqc multiqc` son los programas que se instalarán en el ambiente
+
+La instalación puede tardar algunos minutos (todo el curso estará instalando al mismo tiempo). Mientras tanto, pueden leer la descripción de los módulos de FastQC en la sección 2.1.
 
 A continuación, activamos el ambiente recién creado:
 
@@ -212,12 +129,12 @@ A continuación, activamos el ambiente recién creado:
 conda activate fastp_trim
 ```
 
-Podemos verificar que fastp y FastQC quedaron correctamente instalados revisando sus versiones y la ayuda de fastp:
+Podemos verificar que los tres programas quedaron correctamente instalados revisando sus versiones:
 
 ```bash
-fastp -v
 fastqc --version
-fastp -h
+multiqc --version
+fastp -v
 ```
 
 <details>
@@ -234,9 +151,99 @@ Este ambiente es de solo lectura: pueden usar los programas, pero no instalar na
 </details>
 
 ---
-### 2.2 Trimming con fastp
 
-Ahora podemos correr fastp, pero primero definimos los directorios donde se guardarán los resultados del trimming y los reportes generados por fastp. Estos directorios se crearán solo si no existen.
+## 2. Control de calidad: FastQC y MultiQC
+
+### 2.1 FastQC
+
+Con el ambiente `fastp_trim` activo, ya podemos correr FastQC sobre todas las muestras. Usamos las *flags*: (i) que se procesen 4 archivos en paralelo (*threads*, `-t`), y (ii) que los archivos de salida se guarden en la carpeta `OUT_QC` (*output directory*, `-o`). El comando se aplica a todos los archivos de la carpeta `RAW` con extensión `*.fq.gz`.
+
+```bash
+cd "${RAW}"
+fastqc -t 4 -o "${OUT_QC}" *.fq.gz
+
+# Revisemos qué se generó: un .html y un .zip por cada archivo FASTQ
+ls -lh "${OUT_QC}"
+```
+
+Para ver los resultados debemos descargar la carpeta `fastqc` (`/home/courses/$USER/Day02/QC_pre/fastqc`) desde Visual Studio Code a nuestro computador. Luego, podemos abrir los archivos `html` usando nuestro explorador preferido.
+
+FastQC ([Andrews, 2010](https://www.bioinformatics.babraham.ac.uk/projects/fastqc/)) es una herramienta de control de calidad que evalúa distintos aspectos de las lecturas de secuenciación (FASTQ) antes de los análisis posteriores. Sus resultados se presentan como una serie de gráficos y estadísticas, cada uno acompañado de un estado (pass, warning o fail).
+
+Los principales módulos que entrega FastQC son:
+- **Basic Statistics:** resumen general del archivo, incluyendo número de lecturas, longitud de las secuencias y contenido global de GC. Sirve como chequeo inicial para verificar que los datos coincidan con lo esperado.
+- **Per Base Sequence Quality:** muestra la distribución de la calidad (Phred) en cada posición de la lectura. Es uno de los gráficos más importantes, ya que permite detectar caídas de calidad hacia los extremos de las reads.
+- **Per Sequence Quality Scores:** evalúa la calidad promedio por lectura completa, útil para identificar si existe un subconjunto de lecturas de muy baja calidad.
+- **Per Base Sequence Content:** indica la proporción de cada nucleótido (A, T, C, G) en cada posición. Desbalances fuertes pueden sugerir sesgos técnicos, especialmente al inicio de las lecturas.
+- **Per Sequence GC Content:** compara la distribución de GC observada con una esperada. Desviaciones importantes pueden indicar contaminación o mezcla de orígenes genómicos.
+- **Sequence Length Distribution:** muestra la longitud de las lecturas. Es especialmente relevante si se han aplicado pasos de trimming o filtrado.
+- **Sequence Duplication Levels:** estima el nivel de duplicación de lecturas, lo que puede reflejar baja complejidad de librería o sobre-amplificación por PCR.
+- **Overrepresented Sequences:** identifica secuencias que aparecen con frecuencia inusualmente alta, comúnmente asociadas a adaptadores, primers o contaminantes.
+- **Adapter Content:** detecta la presencia de adaptadores a lo largo de las lecturas, indicando si es necesario realizar trimming antes del mapeo.
+
+En conjunto, FastQC permite evaluar rápidamente la calidad global de los datos, detectar problemas técnicos comunes y decidir si es necesario aplicar pasos adicionales de limpieza antes de continuar con los análisis genómicos.
+
+<details>
+<summary><strong>Si FastQC no corrió o no terminó</strong></summary>
+
+En la carpeta `QC_pre/fastqc` que copiamos al inicio desde `student24` ya vienen los reportes de FastQC calculados previamente. Si su FastQC falló, pueden continuar con esos resultados: MultiQC (sección 2.2) los leerá igual.
+
+</details>
+
+---
+
+### 2.2 MultiQC
+
+MultiQC también quedó instalado en el ambiente `fastp_trim`, así que no necesitamos cargar nada más.
+
+**Comentario:** en el clúster también existe un módulo de MultiQC (`MultiQC/1.14`, que requiere cargar antes `intel-compilers/2022.0.1` e `impi/2021.5.0`). No lo usaremos aquí porque mezclar módulos y ambientes conda en una misma sesión puede generar conflictos entre versiones de Python; en general, conviene elegir **una** de las dos formas para cada paso.
+
+Antes de correr MultiQC, volveremos a la carpeta base, así podremos indicar correctamente las rutas de entrada y salida. Luego, para correr MultiQC usaremos el comando `multiqc` usando una *flag* que indica que el reporte de salida con los resultados se guarde en la carpeta `OUT_MQC` (*output directory*, `-o`). Este comando, se correrá usando todos los reportes de FastQC que se encuentran en la carpeta `OUT_QC`.
+
+```bash
+cd "${BASE}"
+multiqc -o "${OUT_MQC}" "${OUT_QC}"
+```
+
+Recuerden que para ver los resultados debemos descargar la carpeta `multiqc` desde Visual Studio Code a nuestro computador. Luego, podemos abrir los archivos `html` usando nuestro explorador preferido.
+
+MultiQC ([Ewels et al., 2016](https://doi.org/10.1093/bioinformatics/btw354)) es una herramienta que integra y resume los resultados de control de calidad generados por múltiples programas (como FastQC y fastp) y por múltiples muestras, en un único reporte HTML. Su objetivo principal es facilitar la comparación entre muestras y obtener una visión global del dataset.
+
+En el contexto del curso, MultiQC se utiliza principalmente para agrupar y sintetizar los resultados de FastQC, evitando revisar archivos individuales uno por uno.
+
+Los principales elementos que entrega MultiQC son:
+- **General Statistics:** una tabla resumen donde cada fila corresponde a una muestra y cada columna a una métrica clave (por ejemplo, número de lecturas, calidad media, porcentaje de GC, niveles de duplicación). Esta tabla permite comparar rápidamente la calidad entre muestras e identificar outliers.
+- **Resumen de estados (pass/warning/fail):** MultiQC consolida los estados de FastQC para cada módulo, lo que ayuda a detectar patrones sistemáticos de advertencias o fallas en varias muestras.
+- **Gráficos agregados de calidad:** combina los gráficos de FastQC (por ejemplo, calidad por base o contenido GC) mostrando distribuciones globales o superpuestas, lo que permite evaluar la consistencia de la calidad a lo largo de todo el conjunto de datos.
+- **Distribución de longitudes de lectura:** muestra de forma comparativa si todas las muestras tienen longitudes similares o si algunas fueron más afectadas por trimming o filtrado.
+- **Duplicación y complejidad:** resume los niveles de duplicación entre muestras, útil para detectar librerías con baja complejidad o problemas de amplificación.
+- **Contenido de adaptadores y secuencias sobre-representadas:** permite evaluar si el trimming fue necesario o efectivo, y si aún persisten señales de adaptadores o contaminantes.
+
+En conjunto, MultiQC transforma múltiples reportes individuales en una visión integrada del control de calidad, facilitando la toma de decisiones sobre limpieza de datos y asegurando consistencia antes de avanzar a etapas como mapeo o llamado de variantes.
+
+
+---
+
+## 3. Trimming con fastp
+
+El trimming (o trimeo) es el proceso mediante el cual se recortan o eliminan partes no deseadas de las lecturas de secuenciación antes de realizar análisis posteriores, como el mapeo o el llamado de variantes. Su objetivo principal es mejorar la calidad de los datos, reduciendo el impacto de errores técnicos propios del proceso de secuenciación.
+
+Durante la secuenciación, es común que:
+- la calidad de las bases disminuya hacia los extremos de las lecturas
+- queden restos de adaptadores o primers
+- existan bases de muy baja calidad que introducen ruido en los análisis
+
+Si estas regiones no se eliminan, pueden provocar:
+- mapeos incorrectos o ambiguos
+- disminución de la eficiencia de alineamiento
+- falsos positivos en análisis posteriores
+
+Por estas razones, el trimming es un paso estándar en la mayoría de los pipelines genómicos. Existen varios programas para realizar trimming de lecturas, entre ellos Trimmomatic, Cutadapt, Trim Galore y fastp, cada uno con enfoques y características particulares. En este curso utilizaremos **fastp** ([Chen et al., 2018](https://doi.org/10.1093/bioinformatics/bty560)), una herramienta moderna y eficiente que integra en un solo paso el trimming por calidad, la detección y eliminación de adaptadores, y la generación de reportes de control de calidad, lo que la hace especialmente adecuada para flujos de trabajo en HPC y para fines docentes.
+
+---
+### 3.1 Trimming con fastp
+
+El ambiente `fastp_trim` sigue activo desde la sección 1.3, así que podemos correr fastp directamente. Primero definimos los directorios donde se guardarán los resultados del trimming y los reportes generados por fastp. Estos directorios se crearán solo si no existen.
 
 ```bash
 CLEAN="/home/courses/$USER/Day02/CLEAN"
@@ -250,7 +257,7 @@ Luego, nos movemos al directorio donde se encuentran los datos brutos de secuenc
 cd "${RAW}"
 ```
 
-**Importante:** seguimos trabajando en el nodo de cómputo que pedimos al inicio con `srun`. Si en algún momento salieron del nodo (o se cortó la conexión), vuelvan a pedir recursos con el `srun` de la sección 1.1.1, vuelvan a definir las variables (`RAW`, `CLEAN`, `REP`) y vuelvan a activar el ambiente: las variables y el ambiente se pierden al abrir una sesión nueva. Pueden revisar en qué nodo están con `hostname` (debería decir `gn003`).
+**Importante:** seguimos trabajando en el nodo de cómputo que pedimos al inicio con `srun`. Si en algún momento salieron del nodo (o se cortó la conexión), vuelvan a pedir recursos con el `srun` de la sección 1.1, vuelvan a definir las variables (`RAW`, `CLEAN`, `REP`) y vuelvan a activar el ambiente (`module load miniconda3/24.7.1-zen4-5` y `conda activate fastp_trim`): las variables y el ambiente se pierden al abrir una sesión nueva. Pueden revisar en qué nodo están con `hostname` (debería decir `gn003`).
 
 El comando para ejecutar fastp en **una** muestra (DSTEMU01) es:
 
@@ -304,7 +311,7 @@ El reporte está organizado en secciones que describen distintos aspectos de la 
 En conjunto, estas secciones permiten evaluar de manera detallada y comparativa el impacto del trimming sobre la calidad de los datos, facilitando la validación de los parámetros utilizados y asegurando que las lecturas estén listas para las etapas posteriores del análisis genómico.
 
 ---
-### 2.3 Loop usando fastp
+### 3.2 Loop usando fastp
 
 En la sección anterior corrimos fastp sobre una muestra. En un caso real, lo más práctico sería correr el análisis para todas las muestras que tenga en el directorio. Esto se puede hacer mediante un **loop**
 

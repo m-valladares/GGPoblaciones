@@ -217,6 +217,9 @@ Un script de SLURM es simplemente un archivo de texto con una lista de instrucci
 
 ```bash
 # Primero veamos en qué directorio estamos
+pwd
+
+# Y qué contiene
 ls
 
 # Ahora creemos nuestro script

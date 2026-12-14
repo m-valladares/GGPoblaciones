@@ -4,7 +4,7 @@
 
 > **Cómo leer este práctico**
 > - Los bloques que dicen `bash` son **comandos**: se copian y se pegan en la terminal.
-> - Los bloques que dicen `text` son **salidas de ejemplo**: **no se copian**.
+> - Los bloques dentro de un recuadro **Note** son **salidas de ejemplo**: **no se copian**.
 > - Cada bloque que genera archivos parte con `cd ~/Day05_Seleccion/Resultados`.
 
  ---
@@ -36,24 +36,46 @@ ls Manhattan_*.png
 
 En todos, el gráfico usa **todas** las posiciones (o ventanas), no solo las candidatas: así se ve el contexto de cada pico.
 
+Comparar tres imágenes separadas cuesta, porque cada una tiene su propia escala. Este script pone los escaneos uno bajo el otro, con el **mismo eje X**, y agrega un cuarto panel con la diversidad (π) de Santiago que calculó pixy:
+
+```bash
+cd ~/Day05_Seleccion/Resultados
+Rscript $S/plot_comparacion.R
+```
+
+Abran `Comparacion_metodos.png`. El fondo gris marca la parte del cromosoma donde no hay PBS ni π (más allá de los 20 Mb).
+
 - ¿Ven picos que superen la línea roja punteada (top 1%)? ¿Y la azul (umbral neutral, en RAiSD)?
-- En los primeros 20 Mb, ¿coinciden los picos de RAiSD con los de PBS?
+- En los primeros 20 Mb, ¿coinciden los picos de RAiSD, SweepFinder2 y PBS?
+- Los picos de RAiSD, ¿caen donde π es bajo? Recuerden la sección 2.5 del Taller 1.
 
 ### 1.1 "Highlight": ¿cayó mi gen en un barrido?
 
 Supongamos que nos interesa un gen en particular, por ejemplo uno que les llamó la atención en el desafío del Taller 1. ¿Está bajo selección? El script lo marca en el Manhattan:
 
+Primero recuerden qué genes salieron en cada método (las listas quedaron muy arriba en la terminal):
+
 ```bash
 cd ~/Day05_Seleccion/Resultados
-head genes_candidatos_raisd.txt                 # elijan uno de la lista
+for f in genes_candidatos_raisd.txt genes_candidatos_sf2.txt genes_candidatos_pbs.txt; do
+  echo "=== $f ($(wc -l < $f) genes) ==="
+  cat $f | paste -sd' '                         # en una sola línea, separados por espacios
+done
+```
+
+Elijan uno y márquenlo:
+
+```bash
+cd ~/Day05_Seleccion/Resultados
 GEN=NOMBRE_DEL_GEN                              # reemplacen por el gen elegido
 ESTR=$(grep P95_max umbral_neutral.txt | cut -f2)
 Rscript $S/plot_manhattan.R raisd RAiSD_Report.SANTIAGO $GEN $ESTR ../Data/CDS_genes_chr9.bed
 Rscript $S/plot_manhattan.R pbs pbs_santiago.tsv $GEN
-ls Manhattan_*_${GEN}.png
+Rscript $S/plot_comparacion.R $GEN              # el gen marcado en los cuatro paneles
+ls Manhattan_*_${GEN}.png Comparacion_metodos_${GEN}.png
 ```
 
-Abran las imágenes `Manhattan_RAISD_<gen>.png` y `Manhattan_PBS_<gen>.png`. Si la franja verde (el gen) cae sobre un pico, tienen un candidato. Si cae sobre un pico **en los dos gráficos**, tienen un candidato fuerte. (Si el gen está fuera de los primeros 20 Mb, el script del PBS avisa que está fuera de la región analizada y no lo marca.)
+Abran `Comparacion_metodos_<gen>.png` (y, si quieren el detalle, `Manhattan_RAISD_<gen>.png` y `Manhattan_PBS_<gen>.png`). Si la franja verde (el gen) cae sobre un pico, tienen un candidato. Si cae sobre un pico **en los dos gráficos**, tienen un candidato fuerte. (Si el gen está fuera de los primeros 20 Mb, el script del PBS avisa que está fuera de la región analizada y no lo marca.)
 
 ## 2. Intersección de candidatos
 
@@ -98,7 +120,16 @@ echo "En común esperados por azar: $(awk -v a=$A -v b=$B -v u=$UNIV 'BEGIN{prin
 echo "En común observados: $(wc -l < comun_raisd_pbs.txt)"
 ```
 
-En la prueba del taller, RAiSD tenía 10 genes y PBS 9 en los 20 Mb, y **no compartían ninguno**. Con listas tan cortas, el número esperado por azar está muy por debajo de 1, así que 0 es lo esperable. Esto calza con lo que vimos en el Taller 1: RAiSD marca regiones de baja diversidad que en buena parte son compartidas por todas las poblaciones, y PBS busca lo propio de Santiago. Miden cosas distintas.
+En la prueba del taller salió esto:
+
+> [!NOTE]
+> ```text
+> Genes posibles en 20 Mb: 215 | RAiSD: 19 | PBS: 9
+> En común esperados por azar: 0.80
+> En común observados: 0
+> ```
+
+RAiSD y PBS **no compartían ningún gen**. Con listas tan cortas, el número esperado por azar es menor que 1, así que 0 no es sorprendente: no hay evidencia de que los dos métodos coincidan más (ni menos) que por azar. SweepFinder2 aportó 12 genes en la misma región, y solo 2 genes aparecieron en dos o más métodos. Esto calza con lo que vimos en el Taller 1: RAiSD marca regiones de baja diversidad que en buena parte son compartidas por todas las poblaciones, y PBS busca lo propio de Santiago. Miden cosas distintas.
 
 ### 2.2 Diagrama de Venn
 
@@ -142,8 +173,9 @@ Si los candidatos salen de un solo cromosoma, comparar contra todo el genoma con
 cd ~/Day05_Seleccion/Resultados
 bedtools intersect -u -a ../Data/CDS_genes_chr9.bed -b santiago_chr9.vcf.gz | cut -f4 | sort -u > universo_genes.txt
 wc -l universo_genes.txt
-cat universo_genes.txt          # para copiarla en g:Profiler
 ```
+
+Esta lista es larga (cientos de genes) y no cabe en la pantalla de la terminal, así que **no la copien desde ahí**: ábranla en el explorador de archivos de VS Code (carpeta `Day05_Seleccion/Resultados`), seleccionen todo con `Ctrl + A` y cópienla con `Ctrl + C`. También pueden descargarla a su computador con clic derecho → *Download*. Lo mismo sirve para cualquier lista larga.
 
 **Otras trampas:**
 - **Genes en tándem** (receptores olfativos, MHC): un solo barrido abarca varios genes vecinos de la misma familia y "cuenta" como muchos.
@@ -157,8 +189,8 @@ Hay muchas plataformas para esto (g:Profiler, PANTHER, Metascape, entre otras). 
 
 ### 4.1 ¿Por qué usamos otra rata? (ortología)
 
-- **El problema:** el genoma de nuestra especie (*Rattus rattus*) está pobremente anotado. Muchos genes no tienen función descrita en las bases de datos de Gene Ontology.
-- **La solución:** usamos a su "prima" de laboratorio, *Rattus norvegicus*. Como son evolutivamente muy cercanas, asumimos que un gen con el mismo nombre cumple la misma función en ambas ratas. *R. norvegicus* es un organismo modelo y tiene casi todos sus genes descritos funcionalmente.
+- **El problema:** el genoma de *Rattus rattus* tiene una buena anotación **estructural**: NCBI predijo dónde están los genes y los nombró por similitud con otras especies (de ahí sale `CDS_genes_chr9.bed`). Lo que le falta es anotación **funcional**: las bases de datos de Gene Ontology que usan g:Profiler y similares no incluyen a *R. rattus*, y los genes `LOC…` no tienen función asignada.
+- **La solución:** usamos a su "prima" de laboratorio, *Rattus norvegicus*. Como son evolutivamente muy cercanas, asumimos que un gen con el mismo nombre cumple la misma función en ambas ratas. *R. norvegicus* es un organismo modelo y tiene la mayoría de sus genes descritos funcionalmente.
 - **El costo:** los genes `LOC…` de *R. rattus* casi nunca tienen un nombre equivalente en *R. norvegicus*, así que g:Profiler no los reconoce y quedan fuera del análisis. Revisen cuántos genes de su lista fueron reconocidos.
 
 ### 4.2 Pasos en g:Profiler
@@ -170,6 +202,24 @@ Hay muchas plataformas para esto (g:Profiler, PANTHER, Metascape, entre otras). 
 5. Corran el análisis **dos veces**: con el universo propio y con el universo por defecto ("only annotated genes").
 
 > **Alternativa:** si prefieren Metascape (https://metascape.org), elijan *Rattus norvegicus* en "Input Species" y "Analysis Species". El "Express Analysis" usa el genoma completo como universo; para usar el propio, vayan a "Custom Analysis".
+
+### 4.3 Cómo leer el resultado
+
+g:Profiler muestra dos vistas:
+
+- **Overview:** un gráfico tipo Manhattan de **categorías**, no de posiciones. En el eje X están las fuentes (GO:MF función molecular, GO:BP proceso biológico, GO:CC componente celular, KEGG y Reactome rutas metabólicas, HP fenotipos humanos, etc.) y en el eje Y, −log₁₀(p ajustado). Cada círculo es una categoría significativa. **Si solo se ven las barras de colores de abajo, sin círculos, ninguna categoría resultó significativa.**
+- **Detailed Results:** la tabla de categorías, con su nombre, su ID y su **p ajustado** (`p_adj`, corregido por la cantidad de categorías probadas). A la derecha hay una matriz con sus genes en las columnas: una casilla de color significa que ese gen pertenece a esa categoría (el color indica el tipo de evidencia; por ejemplo, las anotaciones electrónicas, IEA, son las más débiles). Si en las opciones eligieron mostrar todos los resultados y no solo los significativos, verán categorías con `p_adj = 1.000`: tienen alguno de sus genes, pero no más de lo esperado por azar.
+- **Query Info:** cuántos de sus genes reconoció g:Profiler. Los que no reconoció quedaron fuera del análisis.
+
+**Lo más probable es que no salga nada significativo, y está bien.** Con ~100 genes de un solo cromosoma, de los cuales g:Profiler no reconoce varios, y con un universo pequeño, el análisis tiene muy poco poder. "Ninguna categoría enriquecida" es un resultado válido: dice que, con estos datos, no hay evidencia de que la selección haya actuado sobre una función en particular. Es mejor que una historia convincente construida sobre categorías que no resisten la corrección por pruebas múltiples.
+
+> [!WARNING]
+> **Si usan Metascape, miren la columna `Log10(q)`, no los gráficos.** Con la misma lista de RAiSD, Metascape muestra barras, redes de términos y un módulo de proteínas que parecen un resultado, mientras g:Profiler no muestra nada. No se contradicen. En la prueba del taller:
+> - El gráfico de barras de Metascape usa el **p sin corregir** (`Log10(P)`, hasta −4,9). La columna `Log10(q)` es el p corregido por pruebas múltiples, y el mejor término llegó a −1,21 (q ≈ 0,06): **ninguno es significativo**, igual que en g:Profiler.
+> - El "Express Analysis" usa **todo el genoma** como universo, no el de ustedes (sección 3).
+> - Varios de los términos de arriba (señalización NF-κB por Dectin-1, regulación de la ornitina descarboxilasa, degradación de la ciclina D) salen de los **mismos tres genes del proteasoma** (*Psmd11*, *Psmd12*, *Psmb3*, el módulo de la red de proteínas). Las subunidades del proteasoma participan en decenas de rutas de Reactome, así que tres genes inflan muchos términos a la vez. Revisen además en `CDS_genes_chr9.bed` si esos genes están cerca entre sí: si lo están, puede ser un solo barrido que arrastró varios genes vecinos.
+>
+> Es el ejemplo de Pavlidis et al. (2012) en vivo: una historia biológica convincente ("inmunidad innata y ciclo celular") que no resiste la corrección por pruebas múltiples.
 
 **Preguntas:**
 - ¿Cambian las categorías enriquecidas entre ambos análisis?

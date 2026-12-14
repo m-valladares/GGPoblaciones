@@ -177,6 +177,50 @@ En la carpeta `QC_pre/fastqc` que copiamos al inicio desde `student24` ya vienen
 
 </details>
 
+#### Interpretando nuestros resultados
+
+FastQC asigna a cada módulo un estado **PASS**, **WARN** o **FAIL** usando umbrales pensados para una librería "típica". Un FAIL **no significa** que la muestra sea mala: significa que hay que mirar ese gráfico y entender por qué. Este es el resumen de nuestras 4 muestras:
+
+| Muestra | Pares de lecturas | Largo | Per sequence GC content | Overrepresented sequences | Adapter Content | Per tile quality |
+|:--|:--:|:--:|:--:|:--:|:--:|:--:|
+| DSTEMU01 (Chile) | ~3,8 M | 150 pb | FAIL | FAIL / WARN | **FAIL** | PASS |
+| SRR10260014 (Francia) | ~3,4 M | 125 pb | FAIL | WARN | PASS | WARN |
+| SRR10260016 (China) | ~3,2 M | 125 pb | FAIL | WARN | PASS | WARN |
+| SRR10260022 (Japón) | ~3,2 M | 125 pb | FAIL | WARN | PASS | WARN |
+
+Son lecturas submuestreadas (unos 3 millones de pares por muestra) para que los análisis del curso sean rápidos. Revisemos los puntos que llaman la atención:
+
+**1. Overrepresented sequences: un repetido del genoma, no una contaminación.** Abran esta sección en el reporte de `DSTEMU01_1`. Las secuencias más frecuentes son todas variantes de lo mismo:
+
+```text
+CAGACAGACAGACAGACAGACAGACAGACAGACAGACAGACAGACAGACA   1,0 %   No Hit
+TGTCTGTCTGTCTGTCTGTCTGTCTGTCTGTCTGTCTGTCTGTCTGTCTG   0,75 %  No Hit
+GACAGACAGACAGACAGACAGACAGACAGACAGACAGACAGACAGACAGA   0,72 %  No Hit
+```
+
+Es el motivo `CAGA` repetido en tándem (y `TCTG`, que es la misma secuencia leída en la otra hebra). Es un **satélite**, un tipo de ADN repetitivo abundante en las regiones heterocromáticas del genoma; recuerden que el genoma de *D. suzukii* tiene más de la mitad de su secuencia compuesta por elementos repetidos. La columna *Possible Source* dice `No Hit`: no coincide con adaptadores ni contaminantes conocidos. Y aparece en **las cuatro muestras**, de poblaciones de distintos continentes y secuenciadas en dos plataformas distintas, lo que confirma que es una característica biológica de la especie y no un problema técnico.
+
+**2. Per sequence GC content: explicado por ese mismo satélite.** El GC medio de las lecturas es 40 %, igual al del genoma de referencia (~40,5 %), pero la distribución tiene **dos picos**: uno cerca de 38 % (el genoma "normal") y otro, muy angosto, en **50 %**. ¿De dónde sale ese 50 %? `CAGA` tiene 2 bases G/C de 4: cualquier lectura compuesta solo por ese satélite tiene exactamente 50 % de GC. FastQC espera una distribución normal con un solo pico, por eso marca FAIL. Una contaminación (por ejemplo, bacterias) también produciría un segundo pico, pero en ese caso veríamos secuencias sobrerrepresentadas con *hits* conocidos o un pico ancho; aquí todo apunta al repetido.
+
+**3. Adapter Content: solo en nuestra muestra, y por una razón técnica.** En `DSTEMU01` el adaptador Illumina Universal aumenta hacia el final de la lectura hasta ~10 % de las lecturas en la posición 130; en las muestras de NCBI no supera 0,4 %. Cuando el fragmento de ADN es más corto que el largo de lectura (aquí 150 pb), el secuenciador sigue leyendo y entra en el adaptador. Con lecturas de 125 pb esto pasa menos. Esto es exactamente lo que corregirá fastp con `--detect_adapter_for_pe`.
+
+**4. Calidad por posición y por *tile*: dos plataformas distintas.** Comparen el gráfico *Per base sequence quality* de `DSTEMU01` y de `SRR10260014`:
+- `DSTEMU01` tiene calidades muy altas y casi constantes (mediana Q37 en todas las posiciones), con pocos valores posibles. Esto es típico de los secuenciadores Illumina recientes, que agrupan las calidades en unas pocas categorías (*binning*).
+- Las muestras `SRR` (Illumina HiSeq 2500) tienen calidades algo más bajas y más variables, y su calidad cae en el extremo de la lectura (el 10 % peor de las bases llega a ~Q15 en la última posición). El WARN en *Per tile sequence quality* indica que algunas zonas de la celda de flujo (*tiles*) leyeron peor que otras, algo común en esa plataforma.
+
+**Lección:** combinar datos propios con datos públicos implica combinar **plataformas, largos de lectura y años distintos**. Por eso es tan importante aplicar a todas las muestras el **mismo** control de calidad y la misma limpieza antes de compararlas.
+
+<details>
+<summary><strong>Preguntas para discutir</strong></summary>
+
+1. Si el satélite `CAGA` es parte real del genoma, ¿debería eliminarse con fastp? ¿Qué pasará con esas lecturas al mapearlas?
+2. ¿Por qué `DSTEMU01` tiene más adaptadores que las muestras de NCBI, si todas son Illumina?
+3. Busquen el módulo *Sequence Duplication Levels*: ¿qué porcentaje de lecturas quedaría tras eliminar duplicados? ¿Es preocupante?
+
+*Respuestas de referencia:* (1) No: no es un artefacto. fastp no lo elimina; al mapear, muchas de esas lecturas tendrán baja calidad de mapeo (MAPQ) porque el motivo se repite en muchas partes del genoma, y se filtrarán más adelante. (2) Depende del largo de lectura (150 vs 125 pb) y del tamaño de los fragmentos de la librería, no de la marca del secuenciador. (3) Entre 87 % y 93 %: una duplicación baja y esperable para genoma completo.
+
+</details>
+
 ---
 
 ### 2.2 MultiQC
@@ -339,3 +383,30 @@ cp -r /home/courses/student24/Day02_Backup/fastp_reports /home/courses/${USER}/D
 ```
 
 </details>
+
+---
+### 3.3 ¿Qué hizo fastp?
+
+Para comparar antes y después del trimeo no necesitamos volver a correr FastQC: fastp ya calculó estadísticas de ambos momentos en sus reportes (`.html` y `.json`). Podemos resumirlas todas juntas con MultiQC, que reconoce los archivos `.json` de fastp:
+
+```bash
+cd "${BASE}"
+multiqc -o "${BASE}/QC_post/multiqc" "${REP}"
+```
+
+Estos son los resultados que obtuvimos al preparar el curso (los suyos deberían ser muy similares):
+
+| Muestra | Pares antes | Pares después | Lecturas con adaptador recortado | Largo medio después | Q30 antes → después |
+|:--|:--:|:--:|:--:|:--:|:--:|
+| DSTEMU01 | 3,79 M | 3,77 M | ~1,14 M (15 %) | 144 pb | 98,6 % → 98,6 % |
+| SRR10260014 | 3,36 M | 3,31 M | ~0,20 M (3 %) | 123 pb | 86,3 % → 87,3 % |
+| SRR10260016 | 3,17 M | 3,13 M | ~0,19 M (3 %) | 123 pb | 84,7 % → 85,7 % |
+| SRR10260022 | 3,16 M | 3,00 M | ~0,27 M (4 %) | 123 pb | 87,3 % → 88,5 % |
+
+*Q30: porcentaje de bases con calidad ≥ 30 (1 error en 1.000).*
+
+Noten cómo cada muestra respondió a su problema principal:
+- En `DSTEMU01` el cambio importante fue el **recorte de adaptadores** (15 % de las lecturas), que acortó el largo medio de 150 a 144 pb. Su calidad ya era muy alta, por eso el Q30 no cambia.
+- En las muestras `SRR` el efecto principal fue el **recorte por calidad**: el Q30 sube alrededor de un punto y se descartan las lecturas que quedaron con menos de 50 pb (`--length_required 50`). `SRR10260022` es la que más pares pierde (~5 %).
+- En todas, más del 95 % de las lecturas sobrevive a la limpieza: los datos eran buenos y el trimeo solo quitó lo necesario.
+

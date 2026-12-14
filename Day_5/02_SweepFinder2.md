@@ -4,7 +4,8 @@
 
 > **Cómo leer este práctico**
 > - Los bloques que dicen `bash` son **comandos**: se copian y se pegan en la terminal.
-> - Los bloques que dicen `text` son **salidas de ejemplo**: **no se copian**.
+> - Los bloques dentro de un recuadro **Note** son **salidas de ejemplo**: **no se copian**.
+> - Los comandos que empiezan con `#` dentro de un bloque son **de respaldo**: solo se usan si algo falla, quitando el `#`.
 > - Cada bloque que genera archivos parte con `cd ~/Day05_Seleccion/Resultados`.
 
  ---
@@ -21,6 +22,10 @@ RAiSD combina varias señales (diversidad, SFS y LD). SweepFinder2 (SF2) se basa
 - **La señal:** un barrido selectivo distorsiona el SFS local. Crea un exceso de alelos raros y de alta frecuencia, y elimina la variabilidad de frecuencia intermedia.
 
 SF2 compara dos modelos en cada punto del cromosoma: uno **neutral**, donde el SFS local es igual al del cromosoma completo, y uno **con barrido** cerca de ese punto. El resultado es un cociente de verosimilitudes (CLR, *composite likelihood ratio*): mientras más alto, más se parece la región a un barrido.
+
+**¿Eso lo protege de la demografía?** En parte. Como el modelo nulo es el SFS de **todo el cromosoma**, la forma promedio que dejó la historia demográfica (por ejemplo, el cuello de botella) ya está incluida en el nulo: SF2 no busca regiones "raras" en términos absolutos, sino regiones que se apartan del resto del cromosoma de la forma en que lo hace un barrido. Pero hay dos límites:
+- Un cuello de botella también aumenta la **varianza** entre regiones: por deriva, algunas se apartan del promedio sin selección, y el CLR puede ser alto igual. Por eso el umbral también se debería calibrar con simulaciones (sección 5).
+- No protege de la **heterogeneidad local** que vimos en el Taller 1: regiones con poca recombinación o con selección de fondo, que tienen poca diversidad en todas las poblaciones. Incluir los sitios invariantes en el input le da más poder a SF2, y agregar las diferencias fijas con un grupo externo ayuda a controlar la variación en la tasa de mutación y la selección de fondo (Huber et al. 2016). Nuestro input solo tiene sitios polimórficos: por eso SF2 imprime `invar=0`.
 
 ## 1. Generación del input (formato de conteos)
 
@@ -91,14 +96,20 @@ SweepFinder2 -lg 20000 input_santiago.sf2 Spectrum_Santiago.txt Output_SF2_Santi
 head Output_SF2_Santiago.txt
 ```
 
-Verán que avanza por el cromosoma, posición por posición. Déjenlo correr mientras leemos la sección 3.2. Cuando terminemos la discusión, **cancélenlo** con `Ctrl + C` y copien el resultado completo, que ya está calculado:
+Verán que avanza por el cromosoma, posición por posición. Déjenlo correr mientras leemos la sección 3.2. Cuando terminemos la discusión, **cancélenlo** con `Ctrl + C`. El archivo que quedó tiene solo el tramo que alcanzó a recorrer, así que hay que reemplazarlo por el resultado completo, que ya está calculado. Este paso **sí** se corre:
 
 ```bash
 cd ~/Day05_Seleccion/Resultados
-cp ../Data/respaldo/Output_SF2_Santiago.txt .
-wc -l Output_SF2_Santiago.txt        # ~4.800 puntos: 96,7 Mb / 20 kb
+if [ -s ../Data/respaldo/Output_SF2_Santiago.txt ]; then
+  cp ../Data/respaldo/Output_SF2_Santiago.txt .
+else
+  echo "No encontré el respaldo de SF2: avisen al instructor"
+fi
+wc -l Output_SF2_Santiago.txt        # ~4.835 líneas: 96,7 Mb / 20 kb
 head Output_SF2_Santiago.txt
 ```
+
+Si `wc -l` da unos cientos de líneas en vez de ~4.800, siguen con su corrida cancelada: el top 1% quedaría en 2 o 3 puntos y no encontrarían genes.
 
 ¿Cuánto alcanzó a recorrer su corrida antes de cancelarla? Con esa velocidad, ¿cuánto tardaría el genoma completo de la rata (~2,8 Gb)?
 
@@ -106,7 +117,7 @@ head Output_SF2_Santiago.txt
 
 **La señal de un barrido se extiende por desequilibrio de ligamiento (LD).** En *Rattus rattus*, como en muchos mamíferos, el LD decae rápido: la señal fuerte de un barrido rara vez se extiende más allá de 5–10 kb a cada lado del sitio seleccionado.
 
-El año pasado este taller usaba `-l 1000`: 1.000 puntos en todo el cromosoma. Hagamos la cuenta para el cromosoma 9:
+Una opción frecuente es `-l 1000`: 1.000 puntos en todo el cromosoma. Parece mucho, pero hagamos la cuenta para el cromosoma 9:
 
 - Largo del cromosoma 9: ~96,7 Mb.
 - Con 1.000 puntos: 96.700.000 / 1.000 = **un punto cada ~97 kb**.
@@ -131,7 +142,18 @@ sort -k2,2gr Output_SF2_Santiago.txt | grep -v location > sf2_ordenado.txt
 TOTAL=$(wc -l < sf2_ordenado.txt)
 N1=$(( TOTAL / 100 ))
 echo "Puntos evaluados: $TOTAL. Top 1% = $N1 puntos"
+head -3 sf2_ordenado.txt             # los tres puntos con el CLR más alto
 ```
+
+> [!NOTE]
+> ```text
+> Puntos evaluados: 4835. Top 1% = 48 puntos
+> 62736430.538271 2025.733073     1.070148e-06
+> 62696420.173769 2016.506222     1.127833e-06
+> 62756435.720521 2015.323274     1.047643e-06
+> ```
+
+En la prueba del taller, los tres puntos más altos están juntos, en ~62,7 Mb: un solo pico que la grilla de 20 kb muestrea varias veces. Los 48 puntos del top 1% no son 48 regiones independientes.
 
 ### 4.2 Escenario 1: búsqueda estricta (±2 kb)
 
@@ -147,6 +169,12 @@ bedtools intersect -a top1_sf2_estricto.bed -b ../Data/CDS_genes_chr9.bed -wb > 
 echo "Genes encontrados (criterio estricto):"
 cut -f 8 sf2_hits_estricto.txt | sort -u | wc -l
 ```
+
+> [!NOTE]
+> ```text
+> Genes encontrados (criterio estricto):
+> 18
+> ```
 
 El `if (s < 0) s = 0` evita coordenadas negativas cuando el punto está a menos de 2 kb del inicio del cromosoma.
 
@@ -170,12 +198,36 @@ echo "Primeros candidatos de SweepFinder2:"
 head genes_candidatos_sf2.txt
 ```
 
+> [!NOTE]
+> ```text
+> Genes encontrados (criterio amplio):
+> 30
+> Primeros candidatos de SweepFinder2:
+> Adprm
+> Bfar
+> Bmerb1
+> Fn3k
+> Fn3krp
+> ...
+> ```
+
+Con la ventana amplia aparecieron 12 genes más que con la estricta.
+
 Esta es la lista que se usa en la comparación de métodos (Taller 4).
 
 ```bash
 cd ~/Day05_Seleccion/Resultados
 Rscript $S/plot_manhattan.R sf2 Output_SF2_Santiago.txt
 ```
+
+> [!NOTE]
+> ```text
+> SF2: 4835 puntos | top 1% = 1367.587 (49 puntos sobre el umbral)
+> Listo: Manhattan_SF2.png
+> ```
+
+> [!WARNING]
+> **Con varios cromosomas.** El input de SF2 no tiene columna de cromosoma: con un genoma completo hay que generar un input y un escaneo **por cromosoma**, y después juntar las salidas agregando el nombre del cromosoma. Para el Manhattan, igual que en el Taller 1, se usa la posición acumulada.
 
 **Para recordar:**
 - El tamaño de la ventana es una decisión: más estrecha da más precisión sobre el gen, pero puede dejar fuera el gen responsable; más amplia lo captura, pero arrastra genes vecinos que no tienen nada que ver.
@@ -194,4 +246,4 @@ Aquí usamos el top 1% empírico. Ya saben por qué no basta (Taller 1, sección
 - ¿Los picos de SF2 coinciden con los de RAiSD? ¿Por qué podrían no coincidir, si SF2 usa solo el SFS y RAiSD también usa el LD?
 - ¿Qué pasaría con los candidatos si usaran una grilla de 100 kb en vez de 20 kb?
 
-**Referencias:** DeGiorgio et al. 2016 (*Bioinformatics*, SweepFinder2); Nielsen et al. 2005 (*Genome Res*, SweepFinder); Huber et al. 2016 (*Mol Ecol*).
+**Referencias:** DeGiorgio et al. 2016 (*Bioinformatics*, SweepFinder2); Nielsen et al. 2005 (*Genome Res*, SweepFinder); Huber et al. 2016 (*Mol Ecol*, sitios invariantes y selección de fondo).

@@ -6,7 +6,8 @@ RAiSD y SweepFinder2 miran **dentro** de Santiago. Ahora preguntamos algo distin
 
 > **Cómo leer este práctico**
 > - Los bloques que dicen `bash` son **comandos**: se copian y se pegan en la terminal.
-> - Los bloques que dicen `text` son **salidas de ejemplo**: **no se copian**.
+> - Los bloques dentro de un recuadro **Note** son **salidas de ejemplo**: **no se copian**.
+> - Los comandos que empiezan con `#` dentro de un bloque son **de respaldo**: solo se usan si algo falla, quitando el `#`.
 > - Cada bloque que genera archivos parte con `cd ~/Day05_Seleccion/Resultados`.
 
  ---
@@ -46,7 +47,31 @@ bcftools view -H ../Data/allsites_chr9_20Mb.vcf.gz | cut -f5 | sort | uniq -c | 
 
 La mayoría de los sitios tienen ALT = "." (invariantes).
 
+> [!IMPORTANT]
+> **¿Qué es un sitio invariante?**
+>
+> **Cómo se determina un SNP.** En cada posición, el programa de llamado de variantes mira las lecturas alineadas que la cubren, qué base trae cada una y con qué calidad, y calcula para cada individuo qué genotipo es más probable: 0/0 (como la referencia), 0/1 o 1/1. Si 2 de 10 lecturas dicen T donde la referencia dice C, el modelo pondera si es un heterocigoto o un error de secuenciación. Un sitio se reporta como variante si al menos un individuo tiene, con suficiente respaldo, un alelo distinto de la referencia.
+>
+> **Un sitio invariante** es una posición **con datos** donde **todos los individuos de la muestra tienen el mismo alelo**. Tres matices:
+> - **No siempre es igual a la referencia.** Si todas las ratas son 1/1, el VCF trae ALT = T porque difieren de la referencia, pero en la muestra no hay variación. Para la diversidad ese sitio es invariante: es una diferencia fija con la referencia, no un polimorfismo.
+> - **Depende de la población.** Un sitio puede ser polimórfico en Santiago e invariante en Brasil.
+> - **Invariante no es lo mismo que faltante.** Invariante: hay datos y todos son iguales, y cuenta en el denominador. Faltante: no hay datos (repeticiones, baja cobertura, filtros), y no cuenta en nada. Un VCF normal no distingue estos dos casos, porque solo trae las variantes; este VCF sí, porque trae los invariantes con ALT = ".".
+>
+> **Por qué importa:** π = diferencias entre pares de secuencias / **sitios con datos**. Sin los invariantes, el denominador serían solo los SNPs y π saldría inflado; usando el largo completo de la ventana, π saldría subestimado donde faltan datos. Es el mismo problema de la clase 0 del SFS en fastsimcoal2 (Día 4) y del `invar=0` en SweepFinder2 (Taller 2).
+
 ## 3. Correr pixy
+
+Antes de correrlo hay que preparar el VCF. pixy, al partir, actualiza la fecha del índice (`.tbi`) del VCF, y eso solo se puede hacer si el índice es de uno. El VCF y su índice están en `Data/`, que es del instructor, así que dejamos en `Resultados` un **enlace** al VCF (no ocupa espacio) y una **copia** del índice (pesa unos KB):
+
+```bash
+cd ~/Day05_Seleccion/Resultados
+ln -sf ../Data/allsites_chr9_20Mb.vcf.gz .
+rm -f allsites_chr9_20Mb.vcf.gz.tbi
+cp ../Data/allsites_chr9_20Mb.vcf.gz.tbi .
+ls -l allsites_chr9_20Mb.vcf.gz*
+```
+
+El primero debe aparecer como enlace (`->`), y el `.tbi` como archivo propio. Si se saltan este paso, pixy termina con `PermissionError: [Errno 13] Permission denied`.
 
 ```bash
 cd ~/Day05_Seleccion/Resultados
@@ -55,7 +80,7 @@ cd ~/Day05_Seleccion/Resultados
 # --window_size: tamaño de las ventanas, en pb
 # --output_folder / --output_prefix: dónde y con qué nombre guardar (pixy 2 exige la carpeta)
 pixy --stats pi fst \
-     --vcf ../Data/allsites_chr9_20Mb.vcf.gz \
+     --vcf allsites_chr9_20Mb.vcf.gz \
      --populations ../Data/popmap.txt \
      --window_size 50000 \
      --n_cores 1 \
@@ -64,7 +89,10 @@ pixy --stats pi fst \
 ls -l chr9_*
 ```
 
-pixy tarda unos 5 minutos. ⏳ Si pasan más de 10, cancélenlo con `Ctrl + C` y copien los resultados listos:
+> [!TIP]
+> Si pixy falla con un mensaje corto, agreguen `--debug` al final del comando: pixy oculta el detalle del error a menos que se lo pidan.
+
+pixy tarda unos 4 minutos (en la prueba del taller, 4 min 16 s). ⏳ Si pasan más de 10, cancélenlo con `Ctrl + C` y copien los resultados listos:
 
 ```bash
 cd ~/Day05_Seleccion/Resultados
@@ -83,14 +111,15 @@ awk -F'\t' 'NR > 1 && $6 != "NA" {par = $1 "-" $2; s[par] += $6; n[par]++}
      END {for (p in s) printf "%-24s %.3f\n", p, s[p]/n[p]}' chr9_fst.txt | sort -k2,2g
 ```
 
-```text
-argentina-santiago       0.116
-brasil-santiago          0.133
-brasil-argentina         0.145
-madrededios-santiago     0.193
-argentina-madrededios    0.218
-brasil-madrededios       0.227
-```
+> [!NOTE]
+> ```text
+> argentina-santiago       0.116
+> brasil-santiago          0.133
+> brasil-argentina         0.145
+> madrededios-santiago     0.193
+> argentina-madrededios    0.218
+> brasil-madrededios       0.227
+> ```
 
 Argentina es la población más cercana a Santiago. Si la usamos como comparación, lo que Santiago y Argentina comparten se resta y no se ve. Usamos Brasil y Madre de Dios. Fíjense en que Brasil tampoco está lejos: el PBS mide el cambio propio de Santiago **respecto de estas dos**. Si eligieran otro par de comparación, los candidatos cambiarían.
 

@@ -9,7 +9,8 @@
 
 > **Cómo leer este práctico**
 > - Los bloques que dicen `bash` son **comandos**: se copian y se pegan en la terminal.
-> - Los bloques que dicen `text` son **salidas de ejemplo**: **no se copian**, son para comparar con lo que les salga.
+> - Los bloques dentro de un recuadro **Note** son **salidas de ejemplo**: **no se copian**, son para comparar con lo que les salga.
+> - Los comandos que empiezan con `#` dentro de un bloque son **de respaldo**: solo se usan si algo falla, quitando el `#`.
 > - Cada bloque que genera archivos parte con `cd ~/Day05_Seleccion/Resultados`. La carpeta `Data/` es del instructor y es de **solo lectura**.
 > - Si después de un comando aparece `Broken pipe` o `write error`, no es un error de sus datos: ocurre cuando `head` ya tiene sus líneas y cierra la conexión antes de que el comando anterior termine de escribir. Pueden ignorarlo.
 
@@ -57,6 +58,9 @@ Deberían ver:
 
 RAiSD recorre el cromosoma con una ventana de 50 SNPs y calcula μ en cada posición. Mientras más alto μ, más se parece la región a un barrido.
 
+> [!IMPORTANT]
+> **La ventana se define en SNPs, no en pares de bases** (opción `-w`, 50 por defecto). Donde los SNPs son densos, 50 SNPs ocupan pocas kb; donde hay pocos SNPs, porque faltan datos o porque la diversidad es baja, la misma ventana puede abarcar cientos de kb. Como uno de los componentes de μ crece con el ancho físico de la ventana, **una ventana demasiado ancha puede inflar μ sin que haya barrido**. El tamaño de la ventana es una decisión del análisis, no un detalle: hay que elegirlo según la densidad de SNPs y revisar qué ancho tienen las ventanas de los picos. Lo veremos con datos en la sección 2.5.
+
 ```bash
 cd ~/Day05_Seleccion/Resultados
 cp ../Data/santiago_chr9.vcf.gz .
@@ -86,11 +90,12 @@ ls RAiSD_*SANTIAGO*
 head -4 RAiSD_Report.SANTIAGO
 ```
 
-```text
-// NC_046162.1
-52290   6.453e+00
-52726   6.401e+00
-```
+> [!NOTE]
+> ```text
+> // NC_046162.1
+> 52290   6.242e+00
+> 52726   6.401e+00
+> ```
 
 La primera línea dice el cromosoma; después, cada línea es una **posición** y su **μ**.
 
@@ -146,19 +151,15 @@ Revisen que exista:
 ls ~/Day04_fsc/fsc_taller/Santiago_BOT1/Santiago_BOT1.bestlhoods
 ```
 
-Si no existe, es porque todavía no corrieron el resumen de las réplicas (Día 4, sección 4.3). Córranlo ahora:
+Si el archivo existe, sigan con el bloque de la variable `BEST`. **Solo si no existe**, es porque todavía no corrieron el resumen de las réplicas (Día 4, sección 4.3). En ese caso, quiten el `#` de las líneas que correspondan:
 
 ```bash
-cd ~/Day04_fsc/fsc_taller
-python $S/resumen_fsc.py Santiago CONST BOT1
-cd ~/Day05_Seleccion/Resultados
-```
+# Opción 1: correr el resumen de las réplicas del Día 4
+# cd ~/Day04_fsc/fsc_taller && python $S/resumen_fsc.py Santiago CONST BOT1 && cd ~/Day05_Seleccion/Resultados
 
-Si sus réplicas no terminaron, usen el respaldo:
-
-```bash
-mkdir -p ~/Day04_fsc/fsc_taller/Santiago_BOT1
-cp ../Data/respaldo/Santiago_BOT1.bestlhoods ~/Day04_fsc/fsc_taller/Santiago_BOT1/
+# Opción 2: si sus réplicas no terminaron, usar el respaldo
+# mkdir -p ~/Day04_fsc/fsc_taller/Santiago_BOT1
+# cp ../Data/respaldo/Santiago_BOT1.bestlhoods ~/Day04_fsc/fsc_taller/Santiago_BOT1/
 ```
 
 Guardemos la ruta en una variable para no escribirla cada vez, y miremos el archivo:
@@ -182,10 +183,11 @@ cd ~/Day05_Seleccion/Resultados
 python $S/umbral_neutral.py simular $BEST 1 sims_prueba
 ```
 
-```text
-Modelo BOT1 (diploides): NCUR=717,642  NBOT=23,576  NANC=228,762  TBOT=2835 gen  TEND=2870 gen  mu=2.96e-09
-  réplica 1/1: 16,590 SNPs
-```
+> [!NOTE]
+> ```text
+> Modelo BOT1 (diploides): NCUR=988,950  NBOT=19,885  NANC=215,139  TBOT=15427 gen  TEND=15460 gen  mu=2.96e-09
+>   réplica 1/1: 16,581 SNPs
+> ```
 
 (Sus números pueden ser otros: son sus parámetros.)
 
@@ -226,13 +228,17 @@ cd ~/Day05_Seleccion/Resultados
 
 `awk '!/^\/\// && n++ < 3'` se salta las líneas que empiezan con `//` e imprime solo las tres primeras.
 
-**Paso 4: comparar.** El μ más alto de esta región **neutral**, ¿es mayor o menor que el μ mínimo del top 1% de los datos reales (`echo $TOP1`)? En la prueba del taller, la réplica neutral llegó a μ = 7,7 y el top 1% real empezaba en 14,1. Con una sola réplica no podemos concluir nada: hacen falta muchas.
+**Paso 4: comparar.** El μ más alto de esta región **neutral**, ¿es mayor o menor que el μ mínimo del top 1% de los datos reales (`echo $TOP1`)? En la prueba del taller, la réplica neutral llegó a μ = 8,6 y el top 1% real empezaba en 14,0.
+
+¿Quiere decir que el top 1% real es selección? Todavía no, por dos razones:
+1. **Una réplica es una sola muestra del azar.** Otra región neutral podría llegar más alto. Por eso en la sección 2.3 simulamos 50.
+2. **Aunque las 50 réplicas quedaran por debajo de los datos reales**, eso solo diría que los datos son más extremos que **este** modelo neutral. Puede ser selección, o puede ser que el modelo no reproduzca algo de los datos (la densidad de SNPs, cómo se reparte la diversidad, la recombinación). Hay que descartar lo segundo antes de concluir lo primero, y eso es lo que haremos en la sección 2.5.
 
 ### 2.3 Muchas réplicas: el umbral neutral
 
 Una réplica es una sola muestra del azar. Para saber qué tan alto puede llegar μ sin selección, necesitamos muchas. Lo que hicimos a mano lo repetimos **50 veces**: simular, correr RAiSD y guardar los μ.
 
-**Paso 1: simular 50 regiones** (1–2 minutos):
+**Paso 1: simular 50 regiones.** Tarda unos 2 minutos; la pantalla va mostrando cada réplica a medida que termina, así que no se asusten si parece lento:
 
 ```bash
 cd ~/Day05_Seleccion/Resultados
@@ -292,13 +298,17 @@ Rscript $S/plot_manhattan.R raisd RAiSD_Report.SANTIAGO - $ESTR ../Data/CDS_gene
 
 En el Manhattan, la línea roja punteada es el top 1% empírico y la azul es el umbral estricto.
 
+> [!WARNING]
+> **Con varios cromosomas.** Aquí trabajamos con un solo cromosoma, así que basta con ordenar y graficar por posición. Con varios, la posición vuelve a cero en cada cromosoma: si grafican la posición tal cual, todos los cromosomas quedan superpuestos sobre el mismo eje, desde 0 hasta el largo del más grande. El Manhattan clásico usa una **posición acumulada**: a cada cromosoma se le suma el largo de todos los anteriores, y se alternan dos colores para distinguirlos. Lo mismo vale para las ventanas: `int($2/2000000)` juntaría la ventana 0 del cromosoma 1 con la ventana 0 del cromosoma 2, así que la clave tiene que incluir el cromosoma (`$1 ":" int($2/2000000)`).
+
 En la prueba del taller salió algo así:
 
-```text
-Top 1% empírico:  μ >= 14,07  -> 4.192 posiciones
-P99 neutral:      μ >= 4,89   -> 25.387 de 419.294 posiciones (esperado: 1%)
-Estricto (P95):   μ >= 13,93  -> 48 de 49 ventanas de 2 Mb (esperadas sin selección: 2,5)
-```
+> [!NOTE]
+> ```text
+> Top 1% empírico:  μ >= 14,01  -> 4.192 posiciones
+> P99 neutral:      μ >= 5,01   -> 24.492 de 419.294 posiciones (esperado: 1%)
+> Estricto (P95):   μ >= 11,40  -> 48 de 49 ventanas de 2 Mb (esperadas sin selección: 2,5)
+> ```
 
 **Casi todo el cromosoma supera el umbral.** Un 6% de las posiciones supera el P99 (en vez de 1%), y 48 de 49 regiones de 2 Mb superan el umbral estricto (en vez de 2 o 3). ¿Hay selección en todo el cromosoma? Es muy poco probable. Lo más razonable es que **la simulación no se parece a los datos** en algo importante. Antes de creerle a un umbral, hay que averiguar en qué.
 
@@ -313,7 +323,7 @@ echo "Real:     $(( REAL * 2 / 96 )) SNPs por cada 2 Mb (aprox.)"
 echo "Simulado: $(grep -vc '^#' sims/neutral_001.vcf) SNPs en 2 Mb"
 ```
 
-En la prueba del taller, la simulación tenía ~16.600 SNPs por cada 2 Mb y los datos ~11.500. ¿Es esa la explicación? Probamos bajar la μ de la simulación para igualar la densidad (el script lo permite con un quinto argumento: `simular $BEST 50 sims_cal 2.06e-9`), y el umbral **bajó**, de 13,9 a 10,4: siguieron 48 de 49 ventanas sobre él. La cantidad de SNPs no es el problema.
+En la prueba del taller, la simulación tenía ~16.600 SNPs por cada 2 Mb y los datos ~11.600. ¿Es esa la explicación? Probamos bajar la μ de la simulación para igualar la densidad (el script lo permite con un quinto argumento: `simular $BEST 50 sims_cal 2.06e-9`), y el umbral **bajó** en vez de subir: siguieron 48 de 49 ventanas sobre él. La cantidad de SNPs no es el problema.
 
 **Segunda sospecha: cómo están repartidos los SNPs.** RAiSD usa ventanas de 50 SNPs, y uno de sus tres componentes (la variación) crece con el **ancho físico** de la ventana. Comparemos el ancho de las ventanas de 50 SNPs en los datos y en la simulación:
 
@@ -326,12 +336,13 @@ echo -n "Real:     "; ancho santiago_chr9.vcf | resumen
 echo -n "Simulado: "; for f in sims/neutral_*.vcf; do ancho $f; done | resumen
 ```
 
-```text
-Real:     mediana 4423 | p99 47046 | máximo 245198
-Simulado: mediana 8007 | p99 12614 | máximo 17733
-```
+> [!NOTE]
+> ```text
+> Real:     mediana 4423 | p99 47046 | máximo 245198
+> Simulado: mediana 5632 | p99 9111 | máximo 13037
+> ```
 
-Los datos reales son **más densos** en la mayor parte del cromosoma (mediana de 4,4 kb), pero tienen una cola larga de ventanas enormes: SNPs agrupados y separados por tramos con muy pocos SNPs. En la simulación la densidad es pareja y la ventana más ancha mide 18 kb.
+Los datos reales son **más densos** en la mayor parte del cromosoma (mediana de 4,4 kb), pero tienen una cola larga de ventanas enormes: SNPs agrupados y separados por tramos con muy pocos SNPs. En la simulación la densidad es pareja y la ventana más ancha mide 13 kb.
 
 **¿Los picos de RAiSD están en esos tramos?** RAiSD puede reportar sus tres componentes por separado con la opción `-R`:
 
@@ -343,7 +354,7 @@ RAiSD -n SANT_R -I santiago_chr9.vcf -R -f > /dev/null
 awk '!/^\/\// {print $1, $3-$2, $4, $5, $6, $7}' RAiSD_Report.SANT_R | sort -k6,6gr | awk 'n++ < 10'
 ```
 
-En la prueba del taller, las ventanas de los 10 picos más altos medían **entre 67 y 270 kb**, de 10 a 40 veces la ventana típica (~6 kb), y el componente de variación era de 10 a 40 veces el típico.
+En la prueba del taller, las ventanas de los 10 picos más altos medían **entre 71 y 270 kb**, de 10 a 40 veces la ventana típica (~6 kb), y el componente de variación era de 10 a 40 veces el típico.
 
 **¿Tramo sin datos o tramo sin diversidad?** Un tramo con pocos SNPs puede ser dos cosas muy distintas:
 1. **Un hueco técnico:** la región se filtró (repeticiones, mala mapeabilidad, baja cobertura). No hay SNPs porque **no hay datos**.
@@ -370,14 +381,15 @@ for p in santiago brasil argentina madrededios; do
 done
 ```
 
-```text
-NC_046162.1:9866000-9934000  sitios con datos: 64433 de 68000
-NC_046162.1:12000000-12068000  sitios con datos: 67220 de 68000
-santiago        pico: 75        control: 332
-brasil          pico: 73        control: 192
-argentina       pico: 90        control: 644
-madrededios     pico: 39        control: 293
-```
+> [!NOTE]
+> ```text
+> NC_046162.1:9866000-9934000  sitios con datos: 64433 de 68000
+> NC_046162.1:12000000-12068000  sitios con datos: 67220 de 68000
+> santiago        pico: 75        control: 332
+> brasil          pico: 73        control: 192
+> argentina       pico: 90        control: 644
+> madrededios     pico: 39        control: 293
+> ```
 
 La región **tiene datos** (95% de los sitios), pero tiene **pocos SNPs en todas las poblaciones**, no solo en Santiago. Argentina y Madre de Dios tienen incluso menos diversidad relativa que Santiago. Si fuera un barrido reciente en Santiago, por la invasión, el valle debería ser propio de Santiago.
 
@@ -388,7 +400,7 @@ La región **tiene datos** (95% de los sitios), pero tiene **pocos SNPs en todas
 **Preguntas:**
 - ¿Qué fracción de sus posiciones supera el P99 neutral? ¿Cuántas ventanas de 2 Mb superan el umbral estricto? ¿Qué esperarían sin selección?
 - Si el umbral neutral hubiera quedado **por encima** del top 1% empírico, ¿qué significaría para los candidatos del top 1%?
-- Si hubieran usado el μ del año pasado (2,5 × 10⁻⁸, ~8 veces más alto), fastsimcoal2 habría estimado un Ne ~8 veces menor. ¿Cambiaría la cantidad de SNPs simulados? ¿Y la recombinación respecto de la mutación? (pista: el SFS fija θ = 4·Ne·μ; la recombinación por par de bases es fija.)
+- Si hubieran usado μ = 2,5 × 10⁻⁸ (~8 veces más alto, una tasa habitual en mamíferos), fastsimcoal2 habría estimado un Ne ~8 veces menor. ¿Cambiaría la cantidad de SNPs simulados? ¿Y la recombinación respecto de la mutación? (pista: el SFS fija θ = 4·Ne·μ; la recombinación por par de bases es fija.)
 - RAiSD en una sola población no distingue un barrido propio de Santiago de una región con baja diversidad en todas las poblaciones. ¿Qué tipo de método haría falta? (Lo veremos en el Taller 3.)
 
 ## 3. Anotación funcional (cruce con genes)
@@ -397,7 +409,7 @@ Una lista de coordenadas no dice mucho biológicamente. Necesitamos saber si eso
 
 **¿De dónde salió `CDS_genes_chr9.bed`?** Para saber "qué gen es qué" dependemos de que exista un **genoma de referencia anotado**:
 
-1. **En especies con buena anotación** (*Rattus*, humanos, *Arabidopsis*): se publica un archivo GFF o GFF3 (*General Feature Format*) con las coordenadas de todos los genes, exones y CDS. Nosotros descargamos el GFF de la referencia de *R. rattus* desde NCBI y lo convertimos a BED, quedándonos con las regiones codificantes (CDS) del cromosoma 9.
+1. **En especies con genoma de referencia anotado** (*R. rattus* y *R. norvegicus*, humanos, *Arabidopsis*): se publica un archivo GFF o GFF3 (*General Feature Format*) con las coordenadas de todos los genes, exones y CDS. Nosotros descargamos el GFF de la referencia de *R. rattus* desde NCBI y lo convertimos a BED, quedándonos con las regiones codificantes (CDS) del cromosoma 9.
 2. **En especies no modelo**, si solo tienen un genoma a nivel de *scaffolds* y sin anotación oficial:
    - Tendrán que anotar su genoma con herramientas como MAKER, BRAKER o Augustus.
    - O bien mapear sus lecturas contra el genoma anotado de una especie cercana (por ejemplo, usar *Rattus norvegicus* para estudiar roedores silvestres menos estudiados).

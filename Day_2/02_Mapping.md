@@ -26,6 +26,12 @@ En este taller usaremos el actual genoma de referencia de la especie ([RefSeq de
 ---
 ## 1. BWA-MEM2 (Burrows-Wheeler Aligner)
 
+Si están comenzando una sesión nueva (por ejemplo, al inicio del día), primero deben pedir recursos en el nodo del curso. La instalación del ambiente y el indexado de la referencia los haremos en el nodo de cómputo, no en el nodo login:
+
+```bash
+srun --partition=mi100 --reservation=mi100_genom --nodes=1 --cpus-per-task=4 --time=04:00:00 --mem=8G --pty bash
+```
+
 Para evitar conflictos instalaremos los software para el mapeo dentro de un ambiente conda específico. En este caso, utilizaremos Miniconda provista como módulo por el cluster. Primero, cargamos el módulo de Miniconda:
 
 ```bash
@@ -75,6 +81,14 @@ source ~/.bashrc
 
 Tras estas instrucciones se pueden activar los ambientes nuevamente.
 
+Si la instalación falla o tarda demasiado, pueden usar el ambiente que ya está instalado en la cuenta `student24`, indicando su ruta completa:
+
+```bash
+conda activate /home/courses/student24/.conda/envs/droso_map
+```
+
+**Ojo:** el script de mapeo (`bwa_droso.sbatch`) activa el ambiente por su nombre (`conda activate droso_map`). Si usan el ambiente de `student24`, cambien esa línea del script por la ruta completa de arriba.
+
 </details>
 
 
@@ -93,7 +107,7 @@ Tras este comando se crean varios archivos adicionales asociados al FASTA origin
 
 ### 1.2 Script de BWA-MEM2
 
-Ahora podemos mapear o alinear nuestros reads a la referencia, lo que después nos permitirá buscar variantes. Este paso es bastante demandante computacionalmente y es recomendable correrlo usarlo un script `sbatch`. En el directorio `Day02`→`scripts` está el documento `bwa-droso.sbatch` que contiene las instrucciones para el mapeo. Primero, para ganar tiempo, lo lanzaremos como trabajo al clúster y después explicaremos su contenido.
+Ahora podemos mapear o alinear nuestros reads a la referencia, lo que después nos permitirá buscar variantes. Este paso es bastante demandante computacionalmente y es recomendable correrlo usarlo un script `sbatch`. En el directorio `Day02`→`scripts` está el documento `bwa_droso.sbatch` que contiene las instrucciones para el mapeo. Primero, para ganar tiempo, lo lanzaremos como trabajo al clúster y después explicaremos su contenido.
 
 ```bash
 cd /home/courses/$USER/Day02/scripts
@@ -105,14 +119,17 @@ ls
 sbatch bwa_droso.sbatch
 ```
 
+Por defecto, el script mapea la muestra `DSTEMU01`. Si quisiéramos mapear otra muestra, basta con indicar su nombre después del script, por ejemplo: `sbatch bwa_droso.sbatch SRR10260014`.
+
 Ahora analicemos el detalle del script, la primera sección es la **cabecera y configuración del entorno**. Esta parte le indica al sistema operativo y al gestor de tareas (SLURM) cómo debe ejecutarse el script y qué recursos necesita.
 
 ```bash
 #!/usr/bin/env bash
 #SBATCH -J Ds_map
-#SBATCH -p labs
-#SBATCH -c 8
-#SBATCH --mem=16G
+#SBATCH -p mi100
+#SBATCH --reservation=mi100_genom
+#SBATCH -c 4
+#SBATCH --mem=12G
 #SBATCH -t 01:00:00
 #SBATCH -o /home/courses/%u/Day02/LOGS/Ds_map_%j.out
 #SBATCH -e /home/courses/%u/Day02/LOGS/Ds_map_%j.err
@@ -122,44 +139,51 @@ set -euo pipefail
 
 El detalle de las instrucciones a SLURM es el siguiente:
 - `#SBATCH -J Ds_map`: Asigna un nombre al trabajo (Job Name).
-- `#SBATCH -p labs`: Indica la partición. En Leftraru, para el curso nos asignaron a la partición `labs`.
-- `#SBATCH -c 8`: Solicita 8 núcleos de CPU (cores). Como el mapeo es una tarea computacionalmente pesada, usamos paralelismo para acelerar el proceso.
-- `#SBATCH --mem=16G`: Reserva 16 G de memoria RAM. Este valor debe ser mayor a lo que consumen las herramientas para evitar el *error Out Of Memory* (**OOM**).
+- `#SBATCH -p mi100`: Indica la partición. En Leftraru, para el curso usamos la partición `mi100`.
+- `#SBATCH --reservation=mi100_genom`: Indica la reserva que el NLHPC creó para el curso (el nodo `gn003`, que compartimos entre todas y todos).
+- `#SBATCH -c 4`: Solicita 4 núcleos de CPU (cores). Como el mapeo es una tarea computacionalmente pesada, usamos paralelismo para acelerar el proceso.
+- `#SBATCH --mem=12G`: Reserva 12 G de memoria RAM. Este valor debe ser mayor a lo que consumen las herramientas para evitar el *error Out Of Memory* (**OOM**).
 - `#SBATCH -t 01:00:00`: Define el tiempo máximo de ejecución (1 hora).
 - `#SBATCH -o .../Ds_map_%j.out`: Define la ruta del archivo donde se guardará la salida estándar (lo que se vería en pantalla si corriesen el análisis sin SLURM). El símbolo %j se reemplaza automáticamente por el ID único del trabajo.
 - `#SBATCH -e .../Ds_map_%j.err`: Define la ruta para el archivo de errores.
 - `set -euo pipefail`: Esta línea es útil en bioinformática para evitar resultados silenciosamente erróneos (aunque no es obligatorio incluirla). Lo que detalla es lo siguiente:
 	- `-e` (errexit): El script se detiene inmediatamente si cualquier comando falla (devuelve un error). Evita que el script siga corriendo si, por ejemplo, no encuentra los archivos del genoma de referencia.
-	- `-u` (nounset): El script falla si se intenta usar una variable que no ha sido definida. Muy útil para detectar errores de tilde u ortográficos.
+	- `-u` (nounset): El script falla si se intenta usar una variable que no ha sido definida. Muy útil para detectar errores de tilde u ortográficos. (Los scripts internos de conda no cumplen esta regla, por eso más adelante la desactivamos solo mientras activamos el ambiente, con `set +u` y `set -u`.)
 	- `-o pipefail`: Normalmente, en una cadena de comandos (instrucción1 | instrucción2), solo importa si el último comando falla. Con esta opción, si cualquiera de los comandos en la cadena falla (por ejemplo, si `bwa-mem2` se cae pero `samtools` sigue esperando), el script se detiene por completo.
 
-Es importante notar que en las rutas de los archivos `.out` y `.err`, en vez de designar a un usuario (como `/student21/` u otro) se usó la variable `%u`, que es la notación estándar de SLURM para identificar al usuario. Es importante mencionar que esta notación es para SLURM, más adelante en el script usaremos la notación para Bash.
+Es importante notar que en las rutas de los archivos `.out` y `.err`, en vez de designar a un usuario (como `/student24/` u otro) se usó la variable `%u`, que es la notación estándar de SLURM para identificar al usuario. Es importante mencionar que esta notación es para SLURM, más adelante en el script usaremos la notación para Bash.
 
 Vamos con la segunda sección de **definición de rutas y organización**. En esta parte definimos las variables de entorno que el script utilizará. En bioinformática, usar variables en lugar de rutas fijas ("hardcoded") es una buena práctica fundamental porque permite que el script sea reproducible, fácil de leer y rápido de adaptar a otros proyectos.
 
 ```bash
-ID="DSTEMU01"
+ID="${1:-DSTEMU01}"
 BASE="/home/courses/${USER}/Day02"
-R1="${BASE}/CLEAN/DSTEMU01_1.clean.fq.gz"
-R2="${BASE}/CLEAN/DSTEMU01_2.clean.fq.gz"
+R1="${BASE}/CLEAN/${ID}_1.clean.fq.gz"
+R2="${BASE}/CLEAN/${ID}_2.clean.fq.gz"
 REF="${BASE}/REF/Dsuzukii.chrNC_092080.1.fa"
 
 OUT_BAM="${BASE}/MAP/bam"
 OUT_STATS="${BASE}/MAP/stats"
-TMP="${BASE}/TMP"
+TMP="${BASE}/TMP/${ID}"
 
 mkdir -p "${OUT_BAM}" "${OUT_STATS}" "${TMP}" "${BASE}/LOGS"
+
+# Chequeos previos: si falta algo, el script se detiene con un mensaje claro
+for f in "${R1}" "${R2}" "${REF}" "${REF}.bwt.2bit.64" "${REF}.fai"; do
+  [[ -f "$f" ]] || { echo "[ERROR] No encuentro: $f" >&2; exit 1; }
+done
 ```
 
 El detalle de esta organización es el siguiente:
-- `ID="DSTEMU01"`: Establece el identificador único de la muestra. Este nombre se usará para nombrar todos los archivos de salida, manteniendo la trazabilidad de los datos.
+- `ID="${1:-DSTEMU01}"`: Establece el identificador único de la muestra. `$1` es el primer argumento que escribimos después del script (por ejemplo `sbatch bwa_droso.sbatch SRR10260014`); si no escribimos nada, se usa `DSTEMU01` por defecto. Este nombre se usará para nombrar todos los archivos de entrada y de salida, manteniendo la trazabilidad de los datos.
 - `BASE="/home/courses/${USER}/Day02"`: Aquí definimos la carpeta raíz del trabajo. Noten el uso de `${USER}`; esta es una variable de entorno de Bash que identifica automáticamente el nombre del usuario que está ejecutando el script. A diferencia del `%u` de SLURM, esta notación se usa dentro del cuerpo del script.
-- `R1` y `R2`: Son las rutas a los archivos de lecturas crudas (Forward y Reverse). Al construir la ruta usando la variable `${BASE}`, nos aseguramos de que el script sea consistente.
+- `R1` y `R2`: Son las rutas a los archivos de lecturas limpias, es decir, ya trimeadas con fastp (Forward y Reverse). Al construir la ruta usando la variable `${BASE}`, nos aseguramos de que el script sea consistente.
 - `REF`: Indica la ubicación exacta del genoma de referencia de *Drosophila suzukii*. Como vimos antes, este archivo ya debe estar indexado para que bwa-mem2 pueda trabajar. No olviden que estamos trabajando solo con un cromosoma.
 - `OUT_BAM`, `OUT_STATS` y `TMP`: Definimos dónde queremos guardar los resultados finales (BAM), algunas estadísticas de calidad del mapeo y dónde se guardarán los archivos temporales (TMP). Usar una carpeta temporal es clave para no llenar de archivos intermedios nuestro espacio de trabajo principal.
 - `mkdir -p ...`: Este comando crea las carpetas necesarias. El parámetro `-p` (parents) es muy útil porque:
 	- Crea carpetas anidadas si no existen.
 	- Si la carpeta ya existe, no arroja ningún error y continúa con el script.
+- Chequeos previos (`for f in ...`): revisan que existan las lecturas, la referencia y sus índices antes de empezar. Si falta alguno, el script se detiene de inmediato con un mensaje claro en el archivo `.err`, en lugar de fallar más adelante con un error difícil de interpretar.
 
 Al organizar el script de esta manera, si el día de mañana queremos procesar una muestra distinta, solo necesitamos cambiar el valor de la variable ID al principio del documento, y todo el resto del pipeline se actualizará automáticamente.
 
@@ -169,27 +193,32 @@ Sección **carga de ambiente y gestión de software**. En esta sección preparam
 module purge
 module load miniconda3/24.7.1-zen4-5
 source "$(conda info --base)/etc/profile.d/conda.sh"
+set +u
 conda activate droso_map
+set -u
 ```
 
 El detalle de la carga de herramientas es el siguiente:
 - `module purge`: Limpia todos los módulos cargados previamente en la sesión. Esto garantiza que no existan conflictos entre diferentes softwares que el sistema pueda tener activos por defecto.
 - `module load miniconda3/24.7.1-zen4-5`: Carga el gestor de paquetes Miniconda en una versión optimizada para la arquitectura de los procesadores del clúster (Zen 4). Miniconda nos permite gestionar ambientes virtuales aislados.
 - `source "$(conda info --base)/etc/profile.d/conda.sh"`: Sirve para inicializar las funciones de Conda dentro del script de Bash. Sin esta instrucción, el comando "activate" podría no ser reconocido por el sistema cuando corre de forma automática en SLURM.
+- `set +u` / `set -u`: desactivan y vuelven a activar la regla `-u` solo mientras se activa el ambiente, porque los scripts internos de conda usan variables no definidas y harían fallar nuestro script.
 - `conda activate droso_map`: Activa el ambiente virtual específico del curso. En este ambiente ya están pre-instaladas todas las herramientas necesarias (bwa-mem2, samtools, picard).
 
 Sección **configuración de hilos y memoria**, en esta etapa del script vinculamos los recursos que le pedimos a SLURM hacia las herramientas de software específicas. Es un paso crítico porque establecemos (y limitamos) la cantidad de recursos que efectivamente los programas usarán. Nosotros debemos indicarle a los programas la cantidad de recursos que nos asignó el clúster para evitar que intenten usar más de lo disponible y el sistema detenga el proceso.
 
 ```bash
-THREADS=8
-MEM_SORT="1G" 
+THREADS=4
+SORT_THREADS=2
+MEM_SORT="1G"
 MEM_JAVA="6g"
 ```
 
 El detalle de la gestión de recursos es el siguiente:
-- `THREADS=8`: Establece el número de hilos de ejecución. Este valor coincide exactamente con los 8 núcleos solicitados en la cabecera del script (`#SBATCH -c 8`). Al definirlo como una variable, podemos pasar este número tanto a bwa-mem2 como a samtools, asegurando que el mapeo y el procesamiento de los archivos sean lo más rápidos posible.
-- `MEM_SORT="1G"`: Define la cantidad de memoria RAM que utilizará el comando samtools sort para ordenar las secuencias mapeadas. Es muy importante entender que samtools asigna esta memoria por cada hilo. Como definimos 8 hilos, el programa usará un máximo de 8GB (8 x 1G) durante el peak de ordenamiento. Si pusiéramos un valor muy alto aquí, multiplicaríamos el consumo y colapsaríamos la memoria del trabajo.
-- `MEM_JAVA="6g"`: Configura el espacio de memoria máximo (conocido como Heap) que tendrá disponible Java para ejecutar la herramienta Picard. Al asignar 6GB de los 16GB que pedimos originalmente, dejamos un margen de seguridad suficiente para que no colapsen bwa-mem2, el sistema operativo y el proceso de samtools sin exceder el límite de 16GB del nodo.
+- `THREADS=4`: Establece el número de hilos de ejecución de bwa-mem2. Este valor coincide con los 4 núcleos solicitados en la cabecera del script (`#SBATCH -c 4`).
+- `SORT_THREADS=2`: Hilos para `samtools sort`. En la "tubería" que veremos a continuación, bwa-mem2, samtools view y samtools sort corren **al mismo tiempo**, así que si a cada uno le diéramos 4 hilos estaríamos usando más núcleos de los que pedimos. Por eso bwa-mem2 usa 4 (es el que más trabaja), samtools sort 2 y samtools view 1.
+- `MEM_SORT="1G"`: Define la cantidad de memoria RAM que utilizará el comando samtools sort para ordenar las secuencias mapeadas. Es muy importante entender que samtools asigna esta memoria por cada hilo. Con 2 hilos, el programa usará un máximo de 2GB (2 x 1G) durante el peak de ordenamiento. Si pusiéramos un valor muy alto aquí, multiplicaríamos el consumo y colapsaríamos la memoria del trabajo.
+- `MEM_JAVA="6g"`: Configura el espacio de memoria máximo (conocido como Heap) que tendrá disponible Java para ejecutar la herramienta Picard. Picard corre después del mapeo (no al mismo tiempo), y al asignarle 6GB de los 12GB que pedimos dejamos un margen de seguridad para el sistema operativo sin exceder el límite del trabajo.
 
 Esta configuración equilibrada es lo que permite que el script corra de forma fluida. Una regla de oro en bioinformática es siempre dejar un margen de RAM libre (en este caso unos 2GB) para las tareas básicas del sistema, lo que previene los errores de tipo *Out Of Memory*.
 
@@ -200,12 +229,12 @@ RG="@RG\tID:${ID}\tSM:${ID}\tLB:${ID}\tPL:ILLUMINA\tPU:demo"
 BAM_SORTED="${OUT_BAM}/${ID}.sorted.bam"
 BAM_FINAL="${OUT_BAM}/${ID}.nodup.bam"
 
-echo "[INFO] Iniciando mapeo para ${ID} (16G RAM)..."
+echo "[INFO] Iniciando mapeo para ${ID} (12G RAM)..."
 
 set -x
 bwa-mem2 mem -t "${THREADS}" -R "${RG}" "${REF}" "${R1}" "${R2}" \
-  | samtools view -@ "${THREADS}" -b -F 4 -q 20 - \
-  | samtools sort -@ "${THREADS}" -m "${MEM_SORT}" -T "${TMP}/${ID}.sort" -O BAM -o "${BAM_SORTED}" -
+  | samtools view -@ 1 -b -F 4 -q 20 - \
+  | samtools sort -@ "${SORT_THREADS}" -m "${MEM_SORT}" -T "${TMP}/${ID}.sort" -O BAM -o "${BAM_SORTED}" -
 set +x
 ```
 
@@ -225,7 +254,7 @@ Sección **marcado de duplicados de PCR**. En esta fase del procesamiento, ident
 picard -Xmx${MEM_JAVA} -Djava.io.tmpdir="${TMP}" MarkDuplicates \
   I="${BAM_SORTED}" \
   O="${BAM_FINAL}" \
-  M="${OUT_BAM}/${ID}.dup_metrics.txt" \
+  M="${OUT_STATS}/${ID}.markdup.metrics.txt" \
   CREATE_INDEX=true \
   VALIDATION_STRINGENCY=SILENT
 ```
@@ -234,7 +263,7 @@ El detalle de este proceso de remoción de duplicados es el siguiente:
 - `picard MarkDuplicates`: Es la herramienta utilizada para este propósito. Analiza las coordenadas de mapeo de cada par de lecturas para determinar si provienen del mismo fragmento original de ADN. Es un paso esencial para la limpieza de datos genómicos antes de buscar variantes (SNPs).
 - `-Xmx${MEM_JAVA}`: Le indica a la máquina virtual de Java cuánta memoria RAM puede utilizar (6GB según nuestra configuración previa). Picard es una herramienta que consume mucha memoria, por lo que este límite evita que el proceso sea cancelado por el clúster al intentar sobrepasar los recursos asignados.
 - `-Djava.io.tmpdir`: Define una ruta específica para archivos temporales. Picard escribe muchos datos intermedios en el disco; al dirigirlos a nuestra propia carpeta TMP, evitamos usar el directorio temporal por defecto del sistema, que suele ser pequeño y compartido por muchos usuarios en el clúster.
-- `I` (Input) y `O` (Output): Establecen el archivo de entrada (el BAM que acabamos de ordenar) y el archivo de salida final. El resultado es un archivo BAM donde los duplicados han sido marcados para que las herramientas posteriores de análisis los ignoren.
+- `I` (Input) y `O` (Output): Establecen el archivo de entrada (el BAM que acabamos de ordenar) y el archivo de salida final. El resultado es un archivo BAM donde los duplicados han sido **marcados** (no eliminados) para que las herramientas posteriores de análisis los ignoren. Aunque el archivo se llama `nodup`, los duplicados siguen dentro del BAM, identificados con una marca (flag 1024).
 - `M` (Metrics): Crea un informe de métricas en formato de texto. Este archivo nos dice qué porcentaje de la librería son duplicados. Es un indicador de calidad clave: un porcentaje muy alto de duplicación suele ser una señal de alerta sobre la calidad de la preparación de la muestra en el laboratorio.
 - `CREATE_INDEX=true`: Ordena a Picard generar automáticamente el índice del archivo resultante (.bai). El índice funciona como el índice de un libro; permite que los programas accedan a cualquier parte del genoma sin tener que leer todo el archivo BAM desde el principio.
 - `VALIDATION_STRINGENCY=SILENT`: Configura al programa para que sea menos estricto con errores menores de formato o advertencias en los encabezados. Esto asegura que el script sea más robusto y no se detenga por problemas técnicos irrelevantes que no afectan la calidad biológica del mapeo.
@@ -250,7 +279,7 @@ samtools idxstats "${BAM_FINAL}" > "${OUT_STATS}/${ID}.idxstats.txt"
 rm -f "${BAM_SORTED}"
 rm -rf "${TMP}"
 
-echo "[OK] Script ejecutado exitosamente."
+echo "[OK] Script ejecutado exitosamente para ${ID}."
 ```
 
 El detalle de estos pasos finales es el siguiente:
@@ -264,10 +293,10 @@ El detalle de estos pasos finales es el siguiente:
 ---
 ### 1.3 Resultados del mapeo
 
-El script de la sección anterior debería tardar unos **25 minutos** (en el clúster del NLHPC). Podemos ver el avance que lleva en la carpeta `LOGS`.
+El script de la sección anterior debería tardar unos **25 minutos** (en el clúster del NLHPC, con 4 CPUs). Podemos ver el avance que lleva en la carpeta `LOGS`.
 
 ```bash
-cd home/courses/student21/Day02/LOGS
+cd /home/courses/${USER}/Day02/LOGS
 
 ls
 ```
@@ -277,11 +306,11 @@ En ese directorio están dos documentos que son la salida estándar (terminació
 Si queremos ver el estado del análisis revisaremos el archivo `.err`. Si todo está bien, debería mostrar las instrucciones que indicamos en nuestro script.
 
 ```bash
-+ bwa-mem2 mem -t 8 -R '@RG\tID:DSTEMU01\tSM:DSTEMU01\tLB:DSTEMU01\tPL:ILLUMINA\tPU:demo' [...]
-+ samtools view -@ 8 -b -F 4 -q 20 -
-+ samtools sort -@ 8 -m 1G -T /home/courses/student21/Day02/TMP/DSTEMU01.sort -O BAM -o [...]
-Looking to launch executable "/home/courses/student21/.conda/envs/droso_map/bin/bwa-mem2.avx", simd = .avx
-Launching executable "/home/courses/student21/.conda/envs/droso_map/bin/bwa-mem2.avx"
++ bwa-mem2 mem -t 4 -R '@RG\tID:DSTEMU01\tSM:DSTEMU01\tLB:DSTEMU01\tPL:ILLUMINA\tPU:demo' [...]
++ samtools view -@ 1 -b -F 4 -q 20 -
++ samtools sort -@ 2 -m 1G -T /home/courses/studentXX/Day02/TMP/DSTEMU01/DSTEMU01.sort -O BAM -o [...]
+Looking to launch executable "/home/courses/studentXX/.conda/envs/droso_map/bin/bwa-mem2.avx2", simd = .avx2
+Launching executable "/home/courses/studentXX/.conda/envs/droso_map/bin/bwa-mem2.avx2"
 [...]
 ```
 
@@ -295,7 +324,7 @@ Previamente corrimos BWA-MEM2 y ahora copiaremos los resultados a cada una de su
 
 ```bash
 cp -r \
-  /home/courses/student21/Day02_Backup/MAP \
+  /home/courses/student24/Day02_Backup/MAP \
   /home/courses/${USER}/Day02/
 ```
 

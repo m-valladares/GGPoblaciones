@@ -497,14 +497,14 @@ En este curso usamos solo NCBI, pero vale la pena conocer las demás:
 
 Al terminar esta etapa de un proyecto real, deberíamos tener:
 
-- [ ] Lecturas crudas propias **respaldadas en al menos tres lugares** y con su `md5sum`.
-- [ ] Lista de Runs públicos (`sra_ids.txt`) con la justificación de cuáles se incluyeron y cuáles no.
-- [ ] Tabla de **metadatos** de todas las muestras (origen, tamaño del pool, región, etc.).
-- [ ] FASTQ.gz pareados (`_1` y `_2`) de todas las muestras, con su conteo de lecturas.
-- [ ] Referencia combinada (nuclear + mito + simbionte) con sus **índices**.
-- [ ] Anotación (GFF/GTF) con los **mismos nombres de cromosomas** que la referencia.
-- [ ] Listas de autosomas, X, Y, scaffolds y mitocondria.
-- [ ] Los **scripts** usados en cada paso, con las versiones de los programas (y la versión exacta de la referencia: `GCF_043229965.1`).
+- Lecturas crudas propias **respaldadas en al menos tres lugares** y con su `md5sum`.
+- Lista de Runs públicos (`sra_ids.txt`) con la justificación de cuáles se incluyeron y cuáles no.
+- Tabla de **metadatos** de todas las muestras (origen, tamaño del pool, región, etc.).
+- FASTQ.gz pareados (`_1` y `_2`) de todas las muestras, con su conteo de lecturas.
+- Referencia combinada (nuclear + mito + simbionte) con sus **índices**.
+- Anotación (GFF/GTF) con los **mismos nombres de cromosomas** que la referencia.
+- Listas de autosomas, X, Y, scaffolds y mitocondria.
+- Los **scripts** usados en cada paso, con las versiones de los programas (y la versión exacta de la referencia: `GCF_043229965.1`).
 
 Con todo esto listo comienza el análisis propiamente tal, que es lo que haremos a partir de ahora con un subconjunto de estos datos: **control de calidad y limpieza de lecturas**.
 

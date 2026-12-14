@@ -44,7 +44,7 @@ Ahora analicemos el detalle del script, como ya vimos en los scripts previos, la
 Sección **configuración de hilos y filtros de calidad**, en esta etapa preparamos las variables que ANGSD utilizará para decidir qué datos son lo suficientemente buenos para ser analizados.
 
 ```bash
-THREADS=${SLURM_CPUS_PER_TASK:-8}
+THREADS=${SLURM_CPUS_PER_TASK:-4}
 
 # Filtros de cobertura y presencia
 MIN_IND=25          
@@ -87,6 +87,7 @@ angsd \
   -doMajorMinor 1 \
   -doMaf 1 \
   -doGlf 2 \
+  -rmTriallelic 0.05 \
   -SNP_pval "${SNP_PVAL}"
   ```
 
@@ -105,6 +106,7 @@ El desglose de los módulos específicos de ANGSD es el siguiente:
 - Formatos de Salida:
   - `-doGlf 2`: Exporta las probabilidades de los genotipos en formato BEAGLE. Este archivo es el estándar para realizar análisis posteriores como PCAngsd (estructuramiento poblacional) o imputación.
   - `-doCounts 1`: Obliga al programa a realizar un conteo de bases por sitio, necesario para aplicar los filtros de profundidad (`-setMinDepth`).
+  - `-rmTriallelic 0.05`: Descarta los sitios donde hay evidencia de un tercer alelo (p-value < 0.05). Así nos quedamos con sitios bialélicos, que son los que asumen los análisis posteriores.
 
 
 ### 1.4 Entendiendo los Resultados de ANGSD
@@ -113,7 +115,7 @@ Previamente corrimos ANGSD y ahora copiaremos los resultados a cada una de sus c
 
 ```bash
 cp -r \
-  /home/courses/student21/Day02_Backup/ANGSD \
+  /home/courses/student24/Day02_Backup/ANGSD \
   /home/courses/${USER}/Day02/
   ```
 
@@ -122,7 +124,7 @@ Una vez que el script finaliza, encontraremos varios archivos con el prefijo def
 - `.mafs.gz`: Es el archivo principal para el análisis de variantes. Contiene la posición de cada SNP, los alelos identificado como mayoritario y minoritario, y la frecuencia alélica estimada. A diferencia de un VCF, aquí no vemos individuos, sino la información agregada de la población.
 - `.beagle.gz`: Este archivo contiene las probabilidades de los genotipos para cada individuo en cada sitio. Es un formato especializado que se utiliza como entrada para herramientas de estructura poblacional (como PCAngsd) o para estimar niveles de mezcla (admixture).
 - `.arg`: Es un archivo de texto plano que registra todos los parámetros y comandos exactos utilizados en la ejecución. Es la pieza clave para la reproducibilidad; si necesitas publicar tus resultados, este archivo te dice exactamente qué filtros aplicaste.
-- `.glf.gz`: Contiene las verosimilitudes de los genotipos en formato binario. Es el archivo más pesado y sirve como base para generar otros formatos o realizar cálculos de diversidad nucleotídica (theta, pi, D de Tajima).
+- `.mafs.gz` y `.beagle.gz` son los que generó nuestro análisis. Con otras opciones, ANGSD puede generar además archivos `.glf.gz` (verosimilitudes en formato binario, con `-doGlf 1`) o `.saf.gz` (con `-doSaf 1`), que se usan para estimar el espectro de frecuencias (SFS) y la diversidad nucleotídica (theta, pi, D de Tajima). Estos no están en nuestra carpeta.
 
 ### 1.5 Exploración del archivo de frecuencias (.mafs.gz)
 
@@ -171,9 +173,9 @@ Vamos a usar `zcat` y `awk` para contar cuántos de nuestros SNPs tienen una fre
 ```bash
 # Explicación del comando:
 # 1. zcat abre el archivo
-# 2. awk filtra si la columna 6 (knownEM) es mayor a 0.05
+# 2. awk se salta la primera línea (encabezado, NR > 1) y filtra si la columna 6 (knownEM) es mayor a 0.05
 # 3. wc -l cuenta las líneas resultantes
-zcat hi_chr1_demo.mafs.gz | awk '$6 > 0.05' | wc -l
+zcat hi_chr1_demo.mafs.gz | awk 'NR > 1 && $6 > 0.05' | wc -l
 ```
 
 <details>

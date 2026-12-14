@@ -279,7 +279,7 @@ echo $ezekiel > ezekiel.txt
 cat ezekiel.txt
 ```
 
-Sin embargo, al usar `echo $ezekiel` se pierde la estructura del texto: todo queda en una sola línea. Esto ocurre porque, cuando la variable va **sin comillas**, Bash separa su contenido en palabras y los saltos de línea (`\n`) se convierten en espacios. Si la escribimos entre comillas dobles, `echo "$ezekiel"`, los saltos de línea se conservan. Prueben ambas versiones para ver la diferencia. Otra opción es usar `grep` directamente para guardar el fragmento que nos interesa:
+Otra opción es usar `grep` directamente para guardar el fragmento que nos interesa, sin pasar por una variable:
 
 ```bash
 grep -m 1 -A 9 Ezekiel documento.txt > ezekiel.txt

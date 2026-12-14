@@ -404,6 +404,7 @@ En la línea anterior, `srun` es el comando SLURM para ejecutar tareas en un tra
 Una vez que corramos el comando `srun`, en la terminal aparecerá algo similar a lo siguiente:
 
 ```bash
+# No correr, solo revisar:
 [student24@leftraru1]~% srun --partition=mi100 --reservation=mi100_genom --nodes=1 --cpus-per-task=2 --time=01:00:00 --mem=2G --pty bash
 [student24@gn003 ~]$
 ```

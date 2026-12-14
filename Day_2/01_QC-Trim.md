@@ -65,19 +65,23 @@ mkdir -p "${OUT_QC}" "${OUT_MQC}"
 
 ### 1.3 Creación del ambiente de trabajo
 
-Antes de comenzar, debemos asegurarnos de contar con los programas que usaremos hoy: FastQC, MultiQC y fastp. En primer lugar podemos ver si existe un módulo que contenga fastp usando:
+Antes de comenzar, debemos asegurarnos de contar con los programas que usaremos hoy: FastQC, MultiQC y fastp. En primer lugar podemos ver si existen módulos que los contengan usando:
 
 ```bash
 module spider fastp
+module spider FastQC
 ```
 
-Dado que no existe el módulo, lo instalaremos en un ambiente (*environment*) usando **conda**. En el trabajo con HPC y análisis genómicos es fundamental manejar ambientes de software. Un ambiente es un espacio aislado donde se instalan programas y sus dependencias (librerías, versiones de Python, etc.) sin interferir con otros programas ni con el sistema base del clúster. Esto permite que distintos análisis utilicen herramientas y versiones diferentes de manera segura y reproducible. Para crear y gestionar estos ambientes utilizamos conda, que es un gestor de paquetes y de ambientes. Conda permite crear ambientes independientes, instalar software dentro de ellos y activarlos solo cuando se necesitan. De esta forma, cada etapa del pipeline (por ejemplo, control de calidad, trimeo o mapeo) puede usar su propio ambiente sin generar conflictos.
+El clúster tiene módulos para ambos programas, pero **ninguno funciona en el nodo del curso** (`gn003`). Vale la pena ver por qué, porque son dos problemas muy comunes en HPC:
+
+- **FastQC** (`FastQC/0.11.9-Java-11` y `FastQC/0.11.9-Java-1.8.0_232-b09-OpenJDK`): al ejecutarlo aparece `Can't locate FindBin.pm in @INC`. FastQC se lanza mediante un pequeño script en Perl, y a la instalación de Perl de este nodo le falta esa librería.
+- **fastp** (`fastp/0.20.0-zen4-u`, que además requiere cargar antes `gcc/14.2.0-nlhpc`): al ejecutarlo aparece `Illegal instruction (core dumped)`. Esto ocurre cuando un programa fue compilado para procesadores con instrucciones que el nuestro no tiene (por ejemplo, otra generación de CPU). Además, es una versión de 2019.
+
+En otras palabras: un mismo software puede funcionar en unos nodos y fallar en otros, según cómo y para qué procesador fue instalado. La solución es instalar los programas nosotros mismos en un ambiente (*environment*) usando **conda**. En el trabajo con HPC y análisis genómicos es fundamental manejar ambientes de software. Un ambiente es un espacio aislado donde se instalan programas y sus dependencias (librerías, versiones de Python, etc.) sin interferir con otros programas ni con el sistema base del clúster. Esto permite que distintos análisis utilicen herramientas y versiones diferentes de manera segura y reproducible. Para crear y gestionar estos ambientes utilizamos conda, que es un gestor de paquetes y de ambientes. Conda permite crear ambientes independientes, instalar software dentro de ellos y activarlos solo cuando se necesitan. De esta forma, cada etapa del pipeline (por ejemplo, control de calidad, trimeo o mapeo) puede usar su propio ambiente sin generar conflictos.
 
 En este curso, conda se utiliza a través de Miniconda, que es una versión mínima de la plataforma Anaconda. Miniconda incluye únicamente lo esencial (conda y Python), lo que la hace más liviana y adecuada para entornos compartidos como un clúster. A partir de Miniconda, los ambientes se crean indicando un nombre y luego se activan cuando se quiere trabajar dentro de ellos. En la práctica, el flujo de trabajo consiste en: cargar Miniconda (mediante un módulo del clúster), crear un ambiente para una tarea específica, activar ese ambiente, instalar los programas necesarios y ejecutar el análisis. Al terminar, el ambiente puede desactivarse, dejando el sistema limpio para la siguiente etapa. El uso de ambientes es una buena práctica en genómica y en HPC, ya que facilita la reproducibilidad, reduce errores por incompatibilidades de software y permite que distintos usuarios trabajen de forma independiente dentro de un mismo clúster.
 
-En el caso de FastQC, el clúster sí tiene un módulo (`FastQC/0.11.9-Java-1.8.0_232-b09-OpenJDK`), pero en el nodo reservado para el curso no funciona: le falta una librería de Perl (`FindBin`). Esto es algo común en HPC: un mismo software puede funcionar en unos nodos y fallar en otros. Por eso, instalaremos **FastQC, MultiQC y fastp juntos** en un mismo ambiente conda.
-
-Para evitar conflictos de software y asegurar reproducibilidad, estos programas se instalarán dentro de un ambiente conda específico. En este caso, utilizaremos Miniconda provista como módulo por el cluster. Primero, cargamos el módulo de Miniconda:
+Instalaremos **FastQC, MultiQC y fastp juntos** en un mismo ambiente conda. En este caso, utilizaremos Miniconda provista como módulo por el cluster. Primero, cargamos el módulo de Miniconda:
 
 ```bash
 # Partimos con una sesión limpia de módulos
@@ -85,7 +89,12 @@ module purge
 
 # Ahora cargamos el módulo que nos interesa
 module load miniconda3/24.7.1-zen4-5
+
+# Habilitamos el comando "conda activate" en esta sesión
+source "$(conda info --base)/etc/profile.d/conda.sh"
 ```
+
+La última línea carga las funciones de conda en la sesión actual; sin ella, `conda activate` puede responder que primero hay que ejecutar `conda init`. **No usaremos `conda init`**: ese comando modifica de forma permanente su archivo `~/.bashrc` para cargar conda en cada inicio de sesión, lo que en un clúster con módulos suele generar conflictos. La línea `source …` hace lo mismo, pero solo para la sesión actual, y es exactamente la que usan los scripts `sbatch` del curso. Si cierran la sesión o se corta la conexión, deben repetir estas tres líneas.
 
 Luego, creamos un nuevo ambiente llamado `fastp_trim`:
 
@@ -99,30 +108,8 @@ Aquí:
 - `-c conda-forge -c bioconda` indica los repositorios (canales) desde donde se descargan los programas; el orden es importante para evitar conflictos
 - `fastp fastqc multiqc` son los programas que se instalarán en el ambiente
 
-La instalación puede tardar algunos minutos (todo el curso estará instalando al mismo tiempo). Mientras tanto, pueden leer la descripción de los módulos de FastQC en la sección 2.1.
+La instalación puede tardar algunos minutos (todo el curso estará instalando al mismo tiempo). Mientras tanto, pueden leer qué evalúa cada gráfico de FastQC en la sección 2.1.
 
-A continuación, activamos el ambiente recién creado:
-
-```bash
-conda activate fastp_trim
-```
-
----
-**Solo en caso que solicite iniciar conda**, indicaremos `conda init`. Y luego, para poder activar ambientes conda en la sesión actual, recargamos la configuración del shell:
-
-```bash
-# Primero corremos
-conda init
-
-# Luego, usamos el comando
-source ~/.bashrc
-```
-
-En el comando anterior `conda init` no activa ningún environment. Lo que hace es modificar archivos de configuración del shell para que en el futuro puedas usar conda activate sin problemas. Lo que hace es detectar qué shell se está usando (bash o zsh). Y edita archivos como ~/.bashrc o ~/.zshrc agregando un bloque que prepara el shell para que `conda activate` funcione.
-
-Sin embargo, `conda init` solo tiene efecto cuando se abre un nuevo shell. Para que funcione usamos `source ~/.bashrc` recarga el archivo de configuración del shell actual. Esto porque `~/.bashrc` es un archivo que Bash lee cada vez que se abre un shell interactivo y contiene aliases, variables de entorno, módulos, inicialización de conda (eg. si corrimos `conda init`), etc.
-
----
 A continuación, activamos el ambiente recién creado:
 
 ```bash
@@ -257,7 +244,7 @@ Luego, nos movemos al directorio donde se encuentran los datos brutos de secuenc
 cd "${RAW}"
 ```
 
-**Importante:** seguimos trabajando en el nodo de cómputo que pedimos al inicio con `srun`. Si en algún momento salieron del nodo (o se cortó la conexión), vuelvan a pedir recursos con el `srun` de la sección 1.1, vuelvan a definir las variables (`RAW`, `CLEAN`, `REP`) y vuelvan a activar el ambiente (`module load miniconda3/24.7.1-zen4-5` y `conda activate fastp_trim`): las variables y el ambiente se pierden al abrir una sesión nueva. Pueden revisar en qué nodo están con `hostname` (debería decir `gn003`).
+**Importante:** seguimos trabajando en el nodo de cómputo que pedimos al inicio con `srun`. Si en algún momento salieron del nodo (o se cortó la conexión), vuelvan a pedir recursos con el `srun` de la sección 1.1, vuelvan a definir las variables (`RAW`, `CLEAN`, `REP`) y vuelvan a activar el ambiente (las tres líneas de la sección 1.3 y `conda activate fastp_trim`): las variables y el ambiente se pierden al abrir una sesión nueva. Pueden revisar en qué nodo están con `hostname` (debería decir `gn003`).
 
 El comando para ejecutar fastp en **una** muestra (DSTEMU01) es:
 

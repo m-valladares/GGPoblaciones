@@ -1,55 +1,67 @@
-# Práctico: Análisis de Densidad de SNPs (*SNP Density*)
+# Práctico: Densidad Genómica de SNPs (*SNP Density*)
 
-El análisis de densidad de polimorfismos de nucleótido único (**SNP density**) permite visualizar cómo se distribuye la variación genética a lo largo de los cromosomas. Esto es fundamental en genómica evolutiva y de poblaciones para identificar regiones conservadas (como centrómeros o zonas bajo selección purificadora) frente a regiones hipervariables (como zonas de recombinación activa o genes de respuesta inmune/adaptativa).
-
-> 💡 **Principio metodológico clave:** 
-> Para calcular la densidad de SNPs se deben filtrar únicamente **errores técnicos** (baja calidad de secuenciación, profundidad extrema por posibles duplicaciones y exceso de *missing data*), pero **nunca se filtran procesos evolutivos** (como el desequilibrio de ligamiento/LD o las variantes raras mediante MAF). Si elimináramos variantes raras, subestimaríamos artificialmente la diversidad real del genoma.
+> **Nota metodológica fundamental:**  
+> Para calcular la **densidad de SNPs** se filtran exclusivamente los **errores técnicos** (calidad de mapeo/llamado, profundidad extrema y *missing data*), pero **nunca se filtran procesos evolutivos** (ni ligamiento/LD ni frecuencias alélicas mínimas/MAF). Eliminar variantes raras o ligadas distorsionaría la verdadera tasa de mutación y diversidad acumulada a lo largo del genoma.
 
 ---
 
-## 1. Ubicación de los datos
+## 1. Preparación del espacio de trabajo y recursos
 
-Los datos con los que trabajaremos se encuentran preprocesados en formato VCF comprimido (`.vcf.gz`) en el servidor:
+### Paso 1: Crear la carpeta de trabajo
+Para mantener ordenados los archivos que generaremos hoy, crea un directorio dedicado para este práctico y entra en él:
 
-* **Directorio:** `/home/courses/student23/01snpdensity`
-* **Archivo:** `dataset_practico.vcf.gz`
+```bash
+mkdir -p ~/day03/snpdensity
+cd ~/day03/snpdensity
+```
 
----
-
-## 2. Preparación del entorno en el clúster (Bash)
-
-### Paso 2.1: Solicitar recursos de cómputo
-En un clúster de alto rendimiento (HPC), nunca debemos ejecutar análisis pesados en el nodo de inicio (*login node*). Solicitamos un nodo de cómputo interactivo asignando memoria y tiempo específicos *(si ya tienes una sesión activa, salta este comando)*:
+### Paso 2: Solicitar recursos en el clúster (Slurm)
+Nunca ejecutamos análisis bioinformáticos en el nodo de inicio (`leftraru`). Primero solicitamos una sesión interactiva en un nodo de cómputo *(si ya tienes una sesión activa en un nodo de cómputo, salta este paso)*:
 
 ```bash
 srun -p mi100 --reservation=mi100_genom --pty --mem=2G -n 1 -c 1 --time=00:30:00 /bin/bash
 ```
+*(Verifica que el nombre del nodo en tu prompt cambie desde `leftraruX` al nodo asignado).*
 
-### Paso 2.2: Cargar los módulos bioinformáticos
-Activamos `vcftools` y `bcftools`, dos herramientas estándar de la industria para manipular y extraer estadísticas de archivos de variantes genéticas:
+### Paso 3: Activar el ambiente Conda del práctico (`snpden`)
+Para evitar problemas de compatibilidad de arquitectura entre nodos del clúster, utilizaremos un ambiente Conda preconfigurado que ya contiene `vcftools` y `bcftools` listos para usar. Ejecuta estos tres comandos en orden:
 
 ```bash
-module load vcftools bcftools
+module load miniconda3
+source $(conda info --base)/etc/profile.d/conda.sh
+conda activate /home/courses/student23/.conda/envs/snpden
 ```
+* **¿Qué deberías ver?** El prefijo `(snpden)` al inicio de tu línea de comandos.
+
+> **¿Cómo se creó este ambiente? (Solo referencia — NO ejecutar en clase)**  
+> Para quienes deseen replicar este entorno en sus propios servidores en el futuro, el ambiente `snpden` se construyó usando exclusivamente canales abiertos de Bioconda y Conda-Forge (`--override-channels`) para evitar conflictos con los canales comerciales por defecto de Anaconda:
+> ```bash
+> conda create -n snpden --override-channels -c conda-forge -c bioconda vcftools bcftools -y
+> ```
+> *En esta sesión **no** debes correr este comando, ya que el ambiente está instalado y compartido en `/home/courses/student23/.conda/envs/snpden`.*
 
 ---
 
-## 3. Cálculo de densidad de SNPs paso a paso
+## 2. Exploración del archivo VCF
 
-A continuación, ejecutaremos cada comando por separado para inspeccionar el archivo y calcular la densidad de variantes.
+Los datos de partida para este práctico se encuentran alojados en `/home/courses/student23/01snpdensity/dataset_practico.vcf.gz`. Antes de realizar cualquier cálculo, inspeccionamos qué individuos o taxones están incluidos dentro del archivo VCF comprimido.
 
-### Paso 3.1: Verificar las muestras contenidas en el VCF
-Antes de correr cualquier análisis, es una buena práctica confirmar los nombres exactos de los individuos o taxones incluidos en las columnas del archivo VCF.
+### Paso 1: Verificar las muestras del VCF
+Utilizamos `bcftools query -l` para listar los identificadores de las muestras (*samples*) presentes en el encabezado del archivo:
 
 ```bash
 bcftools query -l /home/courses/student23/01snpdensity/dataset_practico.vcf.gz
 ```
-* **¿Qué hace?** El parámetro `-l` (*list*) extrae únicamente los encabezados de las muestras sin tener que leer millones de líneas de variantes. Veremos que contiene a *Nothofagus* y *Quercus*.
+* **¿Qué deberías ver?** El listado de muestras disponibles (`Nothofagus` y `Quercus`), cuyos nombres exactos usaremos en los siguientes comandos.
 
 ---
 
-### Paso 3.2: Calcular densidad de SNPs para *Nothofagus*
-Calcularemos cuántos SNPs existen en ventanas genómicas consecutivas de 250 kilobases (250,000 pb) exclusivamente para *Nothofagus*.
+## 3. Cálculo de densidad de SNPs por ventanas genómicas
+
+Calcularemos la densidad de variantes polimórficas en **ventanas no solapadas de 250 kb (`250000` pb)** a lo largo de cada cromosoma. Los archivos resultantes se guardarán automáticamente dentro de tu carpeta `~/day03/snpdensity`.
+
+### Paso 2: Calcular densidad de SNPs para *Nothofagus*
+Ejecutamos `vcftools` filtrando exclusivamente para el individuo `Nothofagus`:
 
 ```bash
 vcftools --gzvcf /home/courses/student23/01snpdensity/dataset_practico.vcf.gz \
@@ -58,15 +70,13 @@ vcftools --gzvcf /home/courses/student23/01snpdensity/dataset_practico.vcf.gz \
   --SNPdensity 250000 \
   --out Nothofagus
 ```
-* **Desglose de parámetros importantes:**
-  * `--indv Nothofagus`: Filtra el análisis para evaluar únicamente a esta muestra.
-  * `--non-ref-ac-any 1`: **¡Paso crítico!** Al extraer un solo individuo de un VCF multi-muestra, muchos sitios pueden resultar homocigotos para el genoma de referencia (`0/0`). Este filtro exige que exista al menos 1 alelo alternativo (`1`), asegurando que contemos solo sitios verdaderamente polimórficos/divergentes en esta muestra.
-  * `--SNPdensity 250000`: Divide cada cromosoma en bloques (ventanas) de 250 kb y cuenta el número de variantes y la tasa de SNPs por kilobase.
 
----
+* **`--indv Nothofagus`**: Selecciona únicamente los genotipos correspondientes a esta muestra.
+* **`--non-ref-ac-any 1`**: **Crucial.** Cuando extraemos un solo individuo de un VCF multiespecie, muchos sitios variables en otras especies serán homocigotos iguales al genoma de referencia (`0/0`) en nuestro individuo focal. Este parámetro exige que exista al menos 1 alelo alternativo respecto a la referencia, asegurando que contemos variantes reales presentes en *Nothofagus* y no sitios monomórficos.
+* **`--SNPdensity 250000`**: Divide el genoma en bloques de 250.000 pares de bases y cuenta cuántos SNPs caen dentro de cada ventana.
 
-### Paso 3.3: Calcular densidad de SNPs para *Quercus* (Outgroup)
-Repetimos exactamente el mismo procedimiento para *Quercus*. Comparar nuestro grupo de estudio contra un grupo externo (*outgroup*) nos permite distinguir si un patrón de alta o baja densidad de SNPs es exclusivo de *Nothofagus* o es una característica estructural conservada en toda la familia/orden (ej. estructura centromérica).
+### Paso 3: Calcular densidad de SNPs para *Quercus* (Outgroup)
+Repetimos exactamente el mismo procedimiento para *Quercus*, que actuará como nuestro grupo externo (*outgroup*) evolutivo:
 
 ```bash
 vcftools --gzvcf /home/courses/student23/01snpdensity/dataset_practico.vcf.gz \
@@ -75,11 +85,10 @@ vcftools --gzvcf /home/courses/student23/01snpdensity/dataset_practico.vcf.gz \
   --SNPdensity 250000 \
   --out Quercus
 ```
+* **¿Por qué incluir un *outgroup*?** Al mapear lecturas de dos géneros divergentes (*Nothofagus* y *Quercus*) contra un mismo genoma de referencia, podemos distinguir qué patrones de densidad de SNPs se deben a características estructurales del genoma de referencia (como centrómeros o regiones repetitivas) y cuáles reflejan divergencia evolutiva real.
 
----
-
-### Paso 3.4: Inspeccionar los archivos de salida
-`vcftools` genera archivos con extensión `.snpden`. Revisemos las primeras 5 líneas de cada resultado para verificar que el cálculo se realizó correctamente:
+### Paso 4: Inspeccionar los archivos de salida (`.snpden`)
+Revisamos las primeras 5 líneas de cada tabla generada para verificar su estructura:
 
 ```bash
 head -n 5 Nothofagus.snpden
@@ -88,21 +97,28 @@ head -n 5 Nothofagus.snpden
 ```bash
 head -n 5 Quercus.snpden
 ```
-* **Estructura de la tabla resultante:** Verás 4 columnas: `CHROM` (cromosoma), `BIN_START` (posición inicial de la ventana en pb), `SNP_COUNT` (total de SNPs en esa ventana) y `VARIANTS/KB` (densidad normalizada por kilobase).
+
+* **Estructura de columnas:**
+  * `CHROM`: Identificador del cromosoma o *scaffold*.
+  * `BIN_START`: Posición inicial (en pares de bases) de la ventana de 250 kb.
+  * `SNP_COUNT`: Número absoluto de SNPs detectados en esa ventana.
+  * `VARIANTS/KB`: Densidad normalizada (número de SNPs dividido por 250 kb).
 
 ---
 
 ## 4. Visualización comparativa en RStudio
 
-### Paso 4.1: Descargar los resultados al computador local
-Abre una terminal en tu **computador local** (no en el servidor) y descarga las tablas generadas utilizando `scp` *(recuerda reemplazar `XX` por tu número de usuario y ajustar la ruta de tu carpeta)*:
+Para comparar visualmente la distribución genómica de la diversidad entre ambos géneros, descargaremos las tablas desde `~/day03/snpdensity` a nuestro computador local y generaremos un mapa de calor cromosómico (*heatmap*).
+
+### Paso 1: Descargar los archivos `.snpden` a tu computador
+Abre una terminal **en tu computador local** (no en el servidor) y descarga los resultados usando `scp` *(recuerda reemplazar `studentXX` por tu usuario asignado)*:
 
 ```bash
-scp -P 4603 studentXX@leftraru.nlhpc.cl:~/nombre_carpeta_practico/*.snpden ./
+scp -P 4603 studentXX@leftraru.nlhpc.cl:~/day03/snpdensity/*.snpden ./
 ```
 
-### Paso 4.2: Generar mapa de calor (*Heatmap*) cromosómico en R
-Ejecuta el siguiente script en RStudio para construir una visualización comparativa lado a lado:
+### Paso 2: Generar el gráfico comparativo en R
+Abre RStudio en la carpeta local donde descargaste los archivos y ejecuta el siguiente script:
 
 ```r
 library(ggplot2)
@@ -115,13 +131,12 @@ df_notho <- read.table("Nothofagus.snpden", header = TRUE) %>%
 df_quercus <- read.table("Quercus.snpden", header = TRUE) %>%
   mutate(Especie = "Quercus (Outgroup)")
 
-# 2. Unir ambos datasets en una sola tabla para graficar juntos
+# 2. Unir ambos datasets en una sola tabla para graficar en conjunto
 df_total <- bind_rows(df_notho, df_quercus)
 
 # 3. Definir el tope de la escala común (percentil 98)
-# ¿Por qué el percentil 98? En genómica suelen existir ventanas extremas (outliers) 
-# con altísima densidad que "aplastarían" la escala de colores, haciendo que el resto 
-# del genoma se vea plano. Acotar al percentil 98 resalta los patrones reales.
+# Esto evita que ventanas atípicas extremadamente densas (outliers) saturen
+# toda la paleta de colores y oculten la variación normal del resto del genoma.
 tope_escala <- quantile(df_total$VARIANTS.KB, 0.98, na.rm = TRUE)
 
 # 4. Generar gráfico comparativo lado a lado con la misma escala de color
@@ -131,7 +146,7 @@ p_comparativo <- ggplot(df_total, aes(x = BIN_START / 1e6, y = CHROM, fill = VAR
   scale_fill_viridis_c(
     option = "turbo",
     limits = c(0, tope_escala),
-    oob = scales::squish, # Comprime los valores superiores al percentil 98 al color máximo
+    oob = scales::squish,
     name = "SNPs / kb"
   ) +
   theme_minimal() +
@@ -146,18 +161,19 @@ p_comparativo <- ggplot(df_total, aes(x = BIN_START / 1e6, y = CHROM, fill = VAR
     strip.text = element_text(face = "bold", size = 12)
   )
 
-# 5. Guardar el gráfico en alta resolución (300 dpi)
+# 5. Guardar resultado en alta resolución
 ggsave("comparacion_Nothofagus_vs_Quercus.png", plot = p_comparativo, width = 12, height = 6, dpi = 300)
 ```
 
 ---
 
-## 5. Revisar el gráfico generado (`.png`)
+## 5. Revisar la imagen generada
 
-Una vez ejecutado el script, puedes visualizar el mapa de calor cromosómico de dos formas:
+Una vez guardado el archivo `comparacion_Nothofagus_vs_Quercus.png`:
 
-* **Opción 1 (Desde terminal local, si corriste R en el servidor):** Descarga la imagen a tu computador para abrirla con tu visor de imágenes:
+* **Si trabajaste en RStudio local:** Abre directamente el archivo `.png` desde tu explorador de archivos o desde la pestaña *Files* de RStudio.
+* **Si trabajaste directamente en el servidor mediante Visual Studio Code (VS Code):** Haz doble clic sobre el archivo `comparacion_Nothofagus_vs_Quercus.png` en el panel izquierdo para previsualizarlo.
+* **Si trabajaste en el servidor por terminal y quieres descargarlo:**
   ```bash
-  scp -P 4603 studentXX@leftraru.nlhpc.cl:~/nombre_carpeta_practico/*.png ./
+  scp -P 4603 studentXX@leftraru.nlhpc.cl:~/day03/snpdensity/*.png ./
   ```
-* **Opción 2 (En RStudio local o VS Code):** Busca el archivo `comparacion_Nothofagus_vs_Quercus.png` en tu carpeta de trabajo y haz doble clic sobre él para inspeccionarlo.

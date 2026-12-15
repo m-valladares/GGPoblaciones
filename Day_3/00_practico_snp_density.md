@@ -177,3 +177,4 @@ Una vez guardado el archivo `comparacion_Nothofagus_vs_Quercus.png`:
   ```bash
   scp -P 4603 studentXX@leftraru.nlhpc.cl:~/day03/snpdensity/*.png ./
   ```
+  

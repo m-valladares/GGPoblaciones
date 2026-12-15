@@ -131,7 +131,9 @@ pixy calcula d<sub>XY</sub> para **todos** los pares de especies del archivo de 
 
 El resultado es `pixy_resultados/orestias_dxy.txt`. Tiene las mismas columnas que el archivo de π, pero con dos especies (`pop1`, `pop2`) en vez de una, y `avg_dxy` en vez de `avg_pi`. Igual que con π, el d<sub>XY</sub> de cada par se calcula **sumando** numeradores y denominadores de todas las ventanas:
 
-$$d_{XY} = \frac{\sum \text{count\_diffs}}{\sum \text{count\_comparisons}}$$
+$$d_{XY} = \frac{\sum \text{diferencias}}{\sum \text{comparaciones}}$$
+
+donde *diferencias* es la columna `count_diffs` y *comparaciones*, la columna `count_comparisons` del archivo de pixy.
 
 Para mirar rápido los valores de tus dos pares en la terminal:
 

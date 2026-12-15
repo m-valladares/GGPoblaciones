@@ -14,9 +14,9 @@ Usaremos el archivo **sin MAF ni LD pruning** (`Orestias_div.recode.vcf`) para l
 
 No lo generas tú porque el llamado de genotipos sobre todos los sitios necesita los archivos de lecturas mapeadas (BAM) de los 60 peces y tarda unos 20 minutos con 8 núcleos. El equipo docente lo preparó antes del curso.
 
-**¿Qué filtros se le aplicaron?** Los mismos umbrales que elegiste en las guías 01 y 02, con algunas diferencias:
+**¿Qué filtros se le aplicaron?** Los mismos umbrales que elegiste en las guías 01 y 02, con algunas diferencias. Las dos últimas columnas no son dos análisis distintos: son los dos tipos de filas del **mismo archivo**, y pixy los usa juntos. Las filas con SNP aportan las diferencias entre secuencias (el numerador de π) y las filas invariantes, solo comparaciones (el denominador).
 
-| Filtro | `Orestias_div` (guía 02) | All-sites: sitios variables | All-sites: sitios invariantes |
+| Filtro | `Orestias_div` (guía 02) | `Orestias_allsites`: filas con SNP | `Orestias_allsites`: filas invariantes |
 |---|---|---|---|
 | Solo SNPs bialélicos (sin indels) | Sí | Sí | Sin indels |
 | QUAL ≥ 30 | Sí | Sí | **No aplica** |
@@ -280,7 +280,9 @@ El resultado es `pixy_resultados/orestias_pi.txt`, con una fila por población y
 
 **Ojo: π de toda la población NO es el promedio de `avg_pi` de las ventanas.** Las ventanas tienen números de sitios muy distintos. Lo correcto es sumar numeradores y denominadores:
 
-$$\pi_{\text{población}} = \frac{\sum \text{count\_diffs}}{\sum \text{count\_comparisons}}$$
+$$\pi_{\text{población}} = \frac{\sum \text{diferencias}}{\sum \text{comparaciones}}$$
+
+donde *diferencias* es la columna `count_diffs` y *comparaciones*, la columna `count_comparisons` del archivo de pixy.
 
 Así lo calcula el script de R, y así lo harás en el paso 4.
 

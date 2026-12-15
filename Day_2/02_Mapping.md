@@ -43,6 +43,7 @@ module purge
 
 # Ahora cargamos el módulo que nos interesa
 module load miniconda3/24.7.1-zen4-5
+source "$(conda info --base)/etc/profile.d/conda.sh"   # habilita "conda activate" (ver Day02_01)
 ```
 
 Luego, creamos un nuevo ambiente llamado `droso_map` y, a la vez, instalaremos los softwares:
@@ -66,20 +67,14 @@ conda activate droso_map
 ```
 
 <details>
-<summary><strong>Si no pudieron activar el ambiente</strong></summary>
+<summary><strong>Si no pudieron crear o activar el ambiente</strong></summary>
 
-
-**Solo en caso que solicite iniciar conda**, indicaremos `conda init`. Y luego, para poder activar ambientes conda en la sesión actual, recargamos la configuración del shell:
+Si `conda activate` responde que primero deben ejecutar `conda init`, **no lo ejecuten** (modifica de forma permanente su `~/.bashrc`; ver Day02_01). En su lugar, habiliten conda solo para esta sesión y vuelvan a activar el ambiente:
 
 ```bash
-# Primero corremos
-conda init
-
-# Luego, usamos el comando
-source ~/.bashrc
+source "$(conda info --base)/etc/profile.d/conda.sh"
+conda activate droso_map
 ```
-
-Tras estas instrucciones se pueden activar los ambientes nuevamente.
 
 Si la instalación falla o tarda demasiado, pueden usar el ambiente que ya está instalado en la cuenta `student24`, indicando su ruta completa:
 
@@ -103,7 +98,51 @@ bwa-mem2 index Dsuzukii.chrNC_092080.1.fa
 samtools faidx Dsuzukii.chrNC_092080.1.fa
 ```
 
-Tras este comando se crean varios archivos adicionales asociados al FASTA original, que BWA-MEM2 utilizará durante el mapeo.
+Tras estos comandos se crean varios archivos adicionales junto al FASTA original. Revisémoslos:
+
+```bash
+ls -lh /home/courses/$USER/Day02/REF
+```
+
+| Archivo | Lo crea | ¿Qué contiene? |
+|:--|:--|:--|
+| `.fa` | (original) | La secuencia de referencia en formato FASTA: un encabezado `>` con el nombre del cromosoma y luego la secuencia. Es lo único que descargamos; todo lo demás se genera a partir de él. |
+| `.fa.pac` | `bwa-mem2 index` | La secuencia "empaquetada": cada base guardada en 2 bits (A=00, C=01, G=10, T=11) en lugar de 1 byte, por lo que ocupa ~4 veces menos que el FASTA. |
+| `.fa.ann` | `bwa-mem2 index` | Anotación de las secuencias: nombre, largo y posición de inicio de cada cromosoma o scaffold dentro de la secuencia empaquetada. Así el mapeador sabe a qué cromosoma pertenece cada coordenada. |
+| `.fa.amb` | `bwa-mem2 index` | Posiciones de las bases ambiguas (`N` u otras letras distintas de A, C, G, T), que no caben en 2 bits y se guardan aparte. |
+| `.fa.0123` | `bwa-mem2 index` | La secuencia de ambas hebras codificada como números (0, 1, 2, 3), que bwa-mem2 usa para comparar rápidamente las lecturas con la referencia. |
+| `.fa.bwt.2bit.64` | `bwa-mem2 index` | El **índice FM**: la transformada de Burrows-Wheeler (BWT) de la referencia junto con su arreglo de sufijos. Es el archivo central y el más grande; permite encontrar dónde aparece cualquier secuencia corta en el genoma sin recorrerlo completo. |
+| `.fa.fai` | `samtools faidx` | Índice de texto con una línea por secuencia: nombre, largo, posición en el archivo y largo de las líneas. Permite extraer cualquier región (por ejemplo `samtools faidx Dsuzukii.chrNC_092080.1.fa chrNC_092080.1:1000-2000`) sin leer todo el FASTA. Lo usan samtools, FreeBayes, bcftools y otros programas. |
+
+Por ejemplo, nuestro `.fai` tiene una sola línea, porque la referencia del curso tiene un solo cromosoma:
+
+```bash
+cat Dsuzukii.chrNC_092080.1.fa.fai
+# chrNC_092080.1	26650000	16	80	81
+```
+
+| Columna | Valor | Significado |
+|:--|:--|:--|
+| 1 | `chrNC_092080.1` | Nombre de la secuencia (el texto del encabezado `>` hasta el primer espacio). |
+| 2 | `26650000` | Largo de la secuencia: 26,65 Mb. |
+| 3 | `16` | Posición (en bytes) donde empieza la secuencia dentro del archivo: el encabezado `>chrNC_092080.1` más el salto de línea ocupan 16 caracteres. |
+| 4 | `80` | Número de bases por línea en el FASTA. |
+| 5 | `81` | Número de bytes por línea: las 80 bases más el salto de línea. |
+
+Con estos números, samtools puede calcular directamente en qué byte del archivo está cualquier posición del cromosoma y saltar hasta ahí, sin leer todo lo anterior. Por eso también es importante que todas las líneas del FASTA tengan el mismo largo: si no, `samtools faidx` reclama.
+
+**Importante:** todos estos archivos deben estar en la **misma carpeta** y con el **mismo nombre base** que el FASTA. Al mapear solo indicamos `Dsuzukii.chrNC_092080.1.fa`, y bwa-mem2 busca automáticamente los demás. Si se modifica el FASTA (por ejemplo, se cambia el nombre de un cromosoma), hay que volver a indexar.
+
+<details>
+<summary><strong>¿Por qué indexar? La idea del índice FM</strong></summary>
+
+Buscar dónde cae cada lectura recorriendo el genoma letra por letra sería imposible: tenemos millones de lecturas y un genoma de cientos de millones de bases. El índice funciona como el **índice alfabético de un libro**: en lugar de leer el libro entero para encontrar una palabra, se busca en el índice y se va directo a la página.
+
+La transformada de Burrows-Wheeler reordena la secuencia del genoma de manera que las subsecuencias iguales quedan juntas, y además se comprime muy bien. Con ella, bwa-mem2 encuentra todas las posiciones donde aparece un fragmento de la lectura (una "semilla") en un tiempo que depende del largo de la semilla y no del tamaño del genoma. Luego extiende esas semillas para alinear la lectura completa, permitiendo diferencias (SNPs, errores) e indels.
+
+Construir el índice toma tiempo y memoria (con un solo cromosoma son segundos; con el genoma completo de *D. suzukii*, varios minutos), pero se hace **una sola vez** y se reutiliza para mapear todas las muestras.
+
+</details>
 
 ### 1.2 Script de BWA-MEM2
 
@@ -381,6 +420,41 @@ Este comando muestra únicamente el encabezado del archivo BAM, que contiene inf
 
 El header permite reconstruir cómo se generó el BAM, lo que es clave para reproducibilidad y control de calidad.
 
+<details>
+<summary><strong>Ayuda visual: leyendo el header de <code>DSTEMU01.nodup.bam</code></strong></summary>
+
+Este es el header que obtuvimos (acortamos las rutas y la línea de Picard, que es muy larga):
+
+```text
+@HD  VN:1.6  SO:coordinate
+@SQ  SN:chrNC_092080.1  LN:26650000
+@RG  ID:DSTEMU01  SM:DSTEMU01  LB:DSTEMU01  PL:ILLUMINA  PU:CL-Tem
+@PG  ID:bwa-mem2      PN:bwa-mem2  VN:2.2.1   CL:bwa-mem2 mem -t 16 -R @RG\tID:DSTEMU01... REF/Dsuzukii.chrNC_092080.1.fa CLEAN/DSTEMU01_1.clean.fq.gz CLEAN/DSTEMU01_2.clean.fq.gz
+@PG  ID:samtools      PN:samtools  PP:bwa-mem2    VN:1.22.1  CL:samtools view -@ 16 -b -F 4 -q 20 -
+@PG  ID:samtools.1    PN:samtools  PP:samtools    VN:1.22.1  CL:samtools sort -@ 16 -m 1G ... -o MAP/bam/DSTEMU01.sorted.bam -
+@PG  ID:MarkDuplicates             PP:samtools.1  VN:3.4.0   CL:MarkDuplicates INPUT=[...sorted.bam] OUTPUT=...nodup.bam ... REMOVE_DUPLICATES=false ...
+@PG  ID:samtools.2    PN:samtools  PP:samtools.1  VN:1.25    CL:samtools view -H DSTEMU01.nodup.bam
+```
+
+| Línea | Campo | Valor | ¿Qué nos dice? |
+|:--|:--|:--|:--|
+| `@HD` | `VN` | `1.6` | Versión del formato SAM/BAM. |
+| | `SO` | `coordinate` | Los reads están **ordenados por posición** en el genoma (lo hizo `samtools sort`). Es requisito para indexar el BAM y para llamar variantes. |
+| `@SQ` | `SN`, `LN` | `chrNC_092080.1`, `26650000` | Las secuencias de la referencia y su largo. Coincide con nuestro `.fai`: una línea `@SQ` por cromosoma. |
+| `@RG` | `ID`, `SM` | `DSTEMU01` | El **read group**: a qué muestra pertenecen los reads. Lo agregamos con `-R` en bwa-mem2. FreeBayes usa `SM` para separar las muestras cuando analizamos varios BAM juntos. |
+| | `LB`, `PL`, `PU` | `DSTEMU01`, `ILLUMINA`, `CL-Tem` | Librería, plataforma y unidad (aquí, el código de la población, Temuco). |
+| `@PG` | `ID`, `PP` | `bwa-mem2` → `samtools` → `samtools.1` → `MarkDuplicates` | La **historia** del archivo: cada programa que lo modificó, con su versión (`VN`) y el comando exacto (`CL`). `PP` indica el programa anterior, así que se puede seguir la cadena completa. |
+
+Algunas cosas que podemos "leer" del header sin abrir el script:
+
+- El mapeo se hizo con **bwa-mem2 2.2.1** y 16 hilos, a partir de las lecturas limpias de fastp.
+- Se filtró con `samtools view -F 4 -q 20`: solo reads mapeados y con MAPQ ≥ 20.
+- Picard MarkDuplicates corrió con `REMOVE_DUPLICATES=false`: a pesar del nombre `nodup`, los duplicados **no se eliminaron, se marcaron** (flag 1024). Los programas siguientes los ignoran al leer el BAM.
+- La última línea `@PG` es el comando que acabamos de correr: samtools agrega su propio registro incluso al solo mirar el header.
+- Este BAM se generó en otro clúster (las rutas originales eran de esa cuenta), lo que muestra por qué el header es tan útil: el archivo "recuerda" cómo se hizo, aunque se mueva de computador.
+
+</details>
+
 Ver los primeros reads del BAM:
 
 ```bash
@@ -398,5 +472,67 @@ Este comando convierte el BAM a texto (formato SAM) y muestra las primeras líne
 - Tags adicionales generados durante el procesamiento (por ejemplo duplicados, mismatches, etc.)
 
 Esto permite inspeccionar manualmente cómo luce un alineamiento real y verificar que el mapeo se haya realizado correctamente.
+
+<details>
+<summary><strong>Ayuda visual: leyendo un read del BAM</strong></summary>
+
+Al final de la salida aparece `samtools view: writing to standard output failed: Broken pipe`. **No es un error real**: `head` cerró la conexión después de 10 líneas y samtools avisa que no pudo seguir escribiendo. Se puede ignorar.
+
+Cada línea es un read, con 11 columnas obligatorias separadas por tabulaciones y luego *tags* opcionales. Tomemos este read (acortamos la secuencia y las calidades):
+
+```text
+A00133:8457:HG5W2DSX3:2:1325:9709:10826  163  chrNC_092080.1  3177  60  113M1D37M  =  3260  221  CCTTAACATAGC...  FFFFFFFFFF...  MC:Z:30M1D107M13S  MD:Z:113^G0C2T24G8  PG:Z:MarkDuplicates  RG:Z:DSTEMU01  NM:i:4  AS:i:128  XS:i:110
+```
+
+| # | Columna | Valor | Significado |
+|:--|:--|:--|:--|
+| 1 | QNAME | `A00133:8457:HG5W2DSX3:2:1325:9709:10826` | Nombre del read: instrumento (`A00133`, un NovaSeq), corrida, celda de flujo, carril (*lane*), *tile* y coordenadas x:y del cluster. R1 y R2 de un par tienen el mismo nombre. |
+| 2 | FLAG | `163` | Suma de "banderas" que describen el read (ver abajo). |
+| 3 | RNAME | `chrNC_092080.1` | Cromosoma donde mapeó. |
+| 4 | POS | `3177` | Posición (base 1) donde empieza el alineamiento. |
+| 5 | MAPQ | `60` | Calidad de mapeo: confianza en que esa es la posición correcta. 60 es el máximo de bwa-mem2. |
+| 6 | CIGAR | `113M1D37M` | Cómo se alinea el read (ver abajo). |
+| 7 | RNEXT | `=` | Cromosoma del otro read del par (`=` significa el mismo). |
+| 8 | PNEXT | `3260` | Posición donde mapeó el otro read del par. |
+| 9 | TLEN | `221` | Tamaño del inserto estimado a partir del mapeo (negativo para el read que está "a la derecha"). Comparen con lo que vimos en fastp. |
+| 10 | SEQ | `CCTTAACATAGC...` | Secuencia del read (siempre en la hebra *forward* de la referencia). |
+| 11 | QUAL | `FFFFFFFFFF...` | Calidad de cada base (Phred + 33). En estos datos solo aparecen unos pocos caracteres (`F` = Q37, `I` = Q40, `:` = Q25) porque el NovaSeq agrupa las calidades en categorías (*binning*). |
+
+**FLAG.** Es una suma de potencias de 2; cada una es un "sí/no". Los cuatro valores que aparecen en nuestros reads son los típicos de pares bien mapeados:
+
+| FLAG | Se descompone en | Significado |
+|:--:|:--|:--|
+| 99 | 1 + 2 + 32 + 64 | Pareado, par correcto, el compañero está en la hebra reversa, **es R1** |
+| 147 | 1 + 2 + 16 + 128 | Pareado, par correcto, este read está en la hebra reversa, **es R2** |
+| 83 | 1 + 2 + 16 + 64 | Pareado, par correcto, este read está en la hebra reversa, **es R1** |
+| 163 | 1 + 2 + 32 + 128 | Pareado, par correcto, el compañero está en la hebra reversa, **es R2** |
+
+Un read marcado como duplicado por Picard tendría además +1024. Para decodificar cualquier valor: `samtools flags 163` o la página [Explain SAM Flags](https://broadinstitute.github.io/picard/explain-flags.html).
+
+**CIGAR.** Describe el alineamiento como pares número + letra:
+
+```text
+113M1D37M   →  113 bases alineadas | 1 base de la referencia ausente en el read (deleción) | 37 bases alineadas
+91M2I57M    →  91 alineadas | 2 bases extra en el read (inserción) | 57 alineadas
+135M15S     →  135 alineadas | 15 bases finales sin alinear (soft-clip: están en SEQ pero no se usan)
+```
+
+`M` = alineada (coincida o no con la referencia), `I` = inserción, `D` = deleción, `S` = *soft-clipping*.
+
+**Tags.** Información adicional con formato `NOMBRE:TIPO:VALOR`:
+
+| Tag | Ejemplo | Significado |
+|:--|:--|:--|
+| `NM` | `NM:i:4` | Número de diferencias con la referencia (mismatches + bases insertadas/deletadas). |
+| `MD` | `MD:Z:113^G0C2T24G8` | Dónde están esas diferencias: 113 bases iguales, deleción de una `G` (`^G`), luego mismatches donde la referencia tiene `C`, `T` y `G`. Aquí pueden aparecer SNPs reales o errores. |
+| `AS` | `AS:i:128` | Puntaje del mejor alineamiento. |
+| `XS` | `XS:i:110` | Puntaje del **segundo mejor** sitio posible. |
+| `MC` | `MC:Z:30M1D107M13S` | CIGAR del otro read del par. |
+| `RG` | `RG:Z:DSTEMU01` | Read group (la muestra), igual que en el header. |
+| `PG` | `PG:Z:MarkDuplicates` | Último programa que modificó el read. |
+
+**Detalle interesante: MAPQ y regiones repetidas.** Los dos primeros reads del ejemplo tienen MAPQ 29 y 35, mientras que el resto tiene 60. Si miran sus secuencias, verán un motivo que se repite varias veces (`...CATAGCCCTAACAGTGGCCTTAA...`): es una región repetida al inicio del cromosoma. En esos reads, el segundo mejor sitio (`XS`) tiene un puntaje cercano al mejor (`AS`: 140 vs 126), así que bwa-mem2 no está tan seguro de dónde ubicarlos y baja el MAPQ. Cuando `AS` y `XS` están lejos (por ejemplo 140 vs 92), el MAPQ es 60. Este es el mismo tipo de problema que vimos con el satélite `CAGA` en FastQC, y por eso filtramos con `-q 20`.
+
+</details>
 
 </details>

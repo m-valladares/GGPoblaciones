@@ -1,7 +1,7 @@
 # Ambiente de trabajo: cómo instalamos los programas del curso
 
 **Objetivo:** entender cómo se preparó el software de los prácticos de Paulo (ROH, fastsimcoal2 y selección) y poder replicarlo en tu propio servidor o en una cuenta propia del NLHPC.
-
+Prueba
  ---
 
 ## 1. ¿Qué es un ambiente y por qué usamos uno?

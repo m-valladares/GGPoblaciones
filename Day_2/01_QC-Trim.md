@@ -5,7 +5,7 @@ El objetivo de esta sesión es verificar la calidad de las secuencias y aprender
 Antes de comenzar necesitamos copiar algunos de los datos que usaremos y el árbol de directorios desde la cuenta `student24`:
 
 ```bash
-mkdir -p /home/courses/${USER}/Day02/{RAW,REF,scripts,CLEAN,LOGS,VARIANT,QC_pre/{fastqc,multiqc},MAP/{bam,stats}}
+mkdir -p /home/courses/${USER}/Day02/{RAW,REF,scripts,CLEAN,LOGS,VARIANT,QC_pre/{fastqc,multiqc},QC_post/multiqc,MAP/{bam,stats}}
 cp -r \
   /home/courses/student24/Day02/{RAW,REF,scripts,QC_pre} \
   /home/courses/${USER}/Day02/
@@ -147,7 +147,7 @@ Con el ambiente `fastp_trim` activo, ya podemos correr FastQC sobre todas las mu
 
 ```bash
 cd "${RAW}"
-fastqc -t 4 -o "${OUT_QC}" *.fq.gz
+fastqc -t 4 --outdir "${OUT_QC}" *.fq.gz
 
 # Revisemos qué se generó: un .html y un .zip por cada archivo FASTQ
 ls -lh "${OUT_QC}"
@@ -447,26 +447,40 @@ cp -r /home/courses/student24/Day02_Backup/fastp_reports /home/courses/${USER}/D
 ---
 ### 3.3 ¿Qué hizo fastp?
 
-Para comparar antes y después del trimeo no necesitamos volver a correr FastQC: fastp ya calculó estadísticas de ambos momentos en sus reportes (`.html` y `.json`). Podemos resumirlas todas juntas con MultiQC, que reconoce los archivos `.json` de fastp:
+Para comparar antes y después del trimeo no necesitamos volver a correr FastQC: fastp ya calculó estadísticas de ambos momentos en sus reportes (`.html` y `.json`). Podemos resumirlas todas juntas con MultiQC, que reconoce los archivos `.json` de fastp. Primero creamos la carpeta de salida (MultiQC no crea carpetas intermedias, y si `QC_post` no existe termina con un error `FileNotFoundError`):
 
 ```bash
 cd "${BASE}"
-multiqc -o "${BASE}/QC_post/multiqc" "${REP}"
+OUT_MQC_POST="${BASE}/QC_post/multiqc"
+mkdir -p "${OUT_MQC_POST}"
+
+multiqc -o "${OUT_MQC_POST}" "${REP}"
 ```
 
-Estos son los resultados que obtuvimos al preparar el curso (los suyos deberían ser muy similares):
+Descarguen la carpeta `QC_post/multiqc` con VS Code y abran `multiqc_report.html`. En la tabla **General Statistics** deberían ver valores como estos (son los que obtuvimos al preparar el curso):
 
-| Muestra | Pares antes | Pares después | Lecturas con adaptador recortado | Largo medio después | Q30 antes → después |
+| Muestra | % Duplication | Reads After Filtering | GC content | % PF (Reads) | % Adapter |
 |:--|:--:|:--:|:--:|:--:|:--:|
-| DSTEMU01 | 3,79 M | 3,77 M | ~1,14 M (15 %) | 144 pb | 98,6 % → 98,6 % |
-| SRR10260014 | 3,36 M | 3,31 M | ~0,20 M (3 %) | 123 pb | 86,3 % → 87,3 % |
-| SRR10260016 | 3,17 M | 3,13 M | ~0,19 M (3 %) | 123 pb | 84,7 % → 85,7 % |
-| SRR10260022 | 3,16 M | 3,00 M | ~0,27 M (4 %) | 123 pb | 87,3 % → 88,5 % |
+| DSTEMU01 | 3,7 % | 7,54 M | 40,1 % | 99,5 % | 15,1 % |
+| SRR10260014 | 2,4 % | 6,62 M | 40,0 % | 98,7 % | 2,9 % |
+| SRR10260016 | 2,1 % | 6,26 M | 40,1 % | 98,8 % | 3,0 % |
+| SRR10260022 | 1,4 % | 6,00 M | 40,0 % | 95,1 % | 4,3 % |
 
-*Q30: porcentaje de bases con calidad ≥ 30 (1 error en 1.000).*
+**Ojo con las unidades: lecturas vs pares.** MultiQC y fastp cuentan **lecturas individuales**, sumando R1 y R2. FastQC, en cambio, analiza cada archivo por separado, así que su *Total Sequences* corresponde a **pares**. Por eso `DSTEMU01` aparece con ~3,8 M en FastQC (sección 2.1) y con ~7,5 M en MultiQC: es el mismo dato, contado de dos formas (7,58 M lecturas = 3,79 M pares × 2). Al comparar reportes de distintos programas, revisen siempre qué está contando cada uno.
+
+Otras columnas están ocultas por defecto (`% > Q30`, `Mb Q30 bases`, `% PF (Bases)` y el largo medio de R1 y R2); se pueden mostrar con el botón **Configure Columns** sobre la tabla. Para ver el antes y el después, estos son los valores de los reportes `.json` de fastp:
+
+| Muestra | Lecturas antes → después | Bases que pasan el filtro | Largo medio después | Q30 antes → después |
+|:--|:--:|:--:|:--:|:--:|
+| DSTEMU01 | 7,58 M → 7,54 M | 96,2 % | 144 pb | 98,6 % → 98,6 % |
+| SRR10260014 | 6,71 M → 6,62 M | 97,5 % | 123 pb | 86,3 % → 87,3 % |
+| SRR10260016 | 6,34 M → 6,26 M | 97,6 % | 123 pb | 84,7 % → 85,7 % |
+| SRR10260022 | 6,31 M → 6,00 M | 94,2 % | 123 pb | 87,3 % → 88,5 % |
+
+*Q30: porcentaje de bases con calidad ≥ 30 (1 error en 1.000). % Adapter: porcentaje de lecturas a las que se les recortó adaptador.*
 
 Noten cómo cada muestra respondió a su problema principal:
-- En `DSTEMU01` el cambio importante fue el **recorte de adaptadores** (15 % de las lecturas), que acortó el largo medio de 150 a 144 pb. Su calidad ya era muy alta, por eso el Q30 no cambia.
-- En las muestras `SRR` el efecto principal fue el **recorte por calidad**: el Q30 sube alrededor de un punto y se descartan las lecturas que quedaron con menos de 50 pb (`--length_required 50`). `SRR10260022` es la que más pares pierde (~5 %).
+- En `DSTEMU01` el cambio importante fue el **recorte de adaptadores** (15 % de las lecturas), que acortó el largo medio de 150 a 144 pb. Casi no se pierden lecturas (99,5 % pasa), pero sí ~4 % de las bases. Su calidad ya era muy alta, por eso el Q30 no cambia.
+- En las muestras `SRR` el efecto principal fue el **recorte por calidad**: el Q30 sube alrededor de un punto y se descartan las lecturas que quedaron con menos de 50 pb (`--length_required 50`). `SRR10260022` es la que más lecturas pierde (~5 %).
 - En todas, más del 95 % de las lecturas sobrevive a la limpieza: los datos eran buenos y el trimeo solo quitó lo necesario.
-
+- La duplicación que reporta fastp es baja en todas (1–4 %); recuerden que se calcula por **pares** y no por archivo como en FastQC.

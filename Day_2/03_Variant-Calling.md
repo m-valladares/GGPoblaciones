@@ -36,6 +36,7 @@ Usaremos un ambiente dedicado para evitar conflictos con el ambiente de mapeo.
 conda deactivate
 module purge
 module load miniconda3/24.7.1-zen4-5
+source "$(conda info --base)/etc/profile.d/conda.sh"   # habilita "conda activate" (ver Day02_01)
 
 conda create -n droso_vc \
   -c conda-forge \
@@ -57,20 +58,14 @@ conda activate droso_vc
 ```
 
 <details>
-<summary><strong>Si no pudieron activar el ambiente</strong></summary>
+<summary><strong>Si no pudieron crear o activar el ambiente</strong></summary>
 
-
-**Solo en caso que solicite iniciar conda**, indicaremos `conda init`. Y luego, para poder activar ambientes conda en la sesión actual, recargamos la configuración del shell:
+Si `conda activate` responde que primero deben ejecutar `conda init`, **no lo ejecuten** (modifica de forma permanente su `~/.bashrc`; ver Day02_01). En su lugar, habiliten conda solo para esta sesión y vuelvan a activar el ambiente:
 
 ```bash
-# Primero corremos
-conda init
-
-# Luego, usamos el comando
-source ~/.bashrc
+source "$(conda info --base)/etc/profile.d/conda.sh"
+conda activate droso_vc
 ```
-
-Tras estas instrucciones se pueden activar los ambientes nuevamente.
 
 Si la instalación falla o tarda demasiado, pueden usar el ambiente que ya está instalado en la cuenta `student24`, indicando su ruta completa:
 
@@ -178,7 +173,7 @@ FLAGS="-K -C 1 -F 0.01 --limit-coverage 500"
 El detalle de la gestión de recursos y parámetros es el siguiente:
 - `THREADS=4`: Define el número de trabajos simultáneos que ejecutará GNU Parallel. Este valor es coherente con los 4 núcleos solicitados en `#SBATCH -c 4`. En este esquema, cada núcleo se encargará de procesar una ventana genómica independiente de forma completa. Al finalizar una ventana, el núcleo queda libre y parallel le asigna la siguiente automáticamente hasta agotar el archivo regions.txt.
 - `FLAGS`: Aquí agrupamos los parámetros que controlan la sensibilidad del llamado de variantes en FreeBayes. Es importante recordar que **nuestros datos de *D. suzukii* son Pool-seq**: cada muestra no es un individuo, sino un *pool* (mezcla) de ADN de 50 a 100 moscas de una misma localidad.
-  - `-K` (`--pooled-continuous`): Le indica a FreeBayes que cada muestra es un pool, por lo que no debe forzar genotipos diploides (0/0, 0/1, 1/1), sino estimar la **frecuencia** del alelo alternativo dentro de cada pool a partir del número de lecturas.
+  - `-K` (`--pooled-continuous`): Es el modo de FreeBayes pensado para pools cuando no se conoce (o no se quiere modelar) el número exacto de copias del genoma en cada muestra. Le indica que reporte **todos los alelos que pasen los filtros de entrada** (`-C`, `-F`), independientemente del genotipo que resulte del modelo. Es decir, FreeBayes actúa como un llamador basado en **frecuencias de observación** y no en genotipos. Los campos `GT`, `GQ` y `GL` se siguen escribiendo con forma diploide, pero en nuestro caso no tienen sentido biológico (ver sección 1.6).
   - `-C 1`: Establece que se requiere al menos 1 lectura (read) apoyando el alelo alternativo, en al menos una muestra, para considerar el sitio.
   - `-F 0.01`: Define que el alelo alternativo debe estar en al menos el 1% de las lecturas de una muestra (pool) para ser considerado.
   - `--limit-coverage 500`: Es una medida de seguridad. Si una posición tiene una profundidad de lectura superior a 500x (lo cual suele ocurrir en regiones repetitivas o de baja complejidad), FreeBayes submuestrea las lecturas hasta ese límite. Esto evita que el script se quede "atrapado" durante horas procesando una sola región problemática.
@@ -345,9 +340,12 @@ Ahora exploraremos el VCF con bcftools, para evitar sorpresas lo haremos en un n
 srun --partition=mi100 --reservation=mi100_genom --nodes=1 --cpus-per-task=4 --time=04:00:00 --mem=8G --pty bash
 ```
 
-Antes de usar los comandos de bcftools, tenemos que activar el ambiente que contiene a la herramienta, y navegar a la carpeta donde está el VCF.
+Antes de usar los comandos de bcftools, tenemos que activar el ambiente que contiene a la herramienta, y navegar a la carpeta donde está el VCF. Como es una sesión nueva, primero cargamos Miniconda y habilitamos `conda activate` (igual que en Day02_01):
 
 ```bash
+module purge
+module load miniconda3/24.7.1-zen4-5
+source "$(conda info --base)/etc/profile.d/conda.sh"
 conda activate droso_vc
 
 cd /home/courses/${USER}/Day02/VCF
@@ -356,21 +354,149 @@ cd /home/courses/${USER}/Day02/VCF
 Una vez dentro de la sesión interactiva de srun y con el ambiente activado, utilizaremos bcftools para interrogar al archivo.
 **Nota:** al usar bcftools con este VCF aparecerá la advertencia `[W::bcf_hdr_check_sanity] GQ should be declared as Type=Integer`. Es inofensiva: FreeBayes declara el campo GQ de una forma que no sigue exactamente la especificación del formato VCF, y bcftools solo nos avisa.
 
-1. Ver el encabezado (Header): El encabezado contiene los metadatos: los comandos usados, la referencia y, lo más importante, la definición de todas las etiquetas (como DP, QUAL, AO).
+Este es el VCF **crudo**: contiene todo lo que FreeBayes reportó, sin ningún filtro. Recorrerlo nos ayudará a entender por qué el filtrado (sección 1.5) es imprescindible.
+
+#### Antes de empezar: un VCF de Pool-seq no es un VCF "típico"
+
+El formato VCF fue pensado para **individuos**: cada columna de muestra es una persona, una planta o una mosca, y su genotipo (`0/0`, `0/1`, `1/1`) dice cuántas copias del alelo alternativo tiene. La mayoría de los tutoriales, programas y filtros que encontrarán en internet suponen esto.
+
+En nuestro caso, **cada columna es una población**: un pool con el ADN de 50 a 100 moscas mezclado antes de secuenciar. Eso cambia qué información del VCF tiene sentido:
+
+| | VCF de individuos | VCF de Pool-seq (el nuestro) |
+|:--|:--|:--|
+| Cada columna de muestra es... | un individuo | una población (pool) |
+| Lo que medimos en cada sitio | el **genotipo** del individuo | la **frecuencia alélica** de la población |
+| Dónde está esa información | `GT`, `GQ`, `GL` | `RO` y `AO` (o `AD`): frecuencia = `AO / (AO + RO)` |
+| `GT`, `GQ`, `GL`, `AC`, `AF`, `AN` | Útiles | **No usar.** FreeBayes los escribe igual por compatibilidad con el formato, pero suponen un individuo diploide. |
+| Precisión depende de... | la profundidad del individuo | la profundidad **y** el número de individuos del pool (dos niveles de muestreo) |
+| Haplotipos y desequilibrio de ligamiento | Se pueden estimar | No se pueden: al mezclar el ADN se pierde qué alelos estaban juntos en cada mosca |
+| Alelos raros | Se detectan desde una copia | Un alelo en 1 de 100 moscas puede no aparecer o confundirse con un error |
+| Programas para el análisis siguiente | PLINK, ADMIXTURE, STRUCTURE, VCFtools... | Programas específicos de Pool-seq: `poolfstat`, `BayPass`, `PoPoolation2`, `grenedalf`... |
+
+En la práctica, esto significa que:
+
+1. **Leemos conteos, no genotipos.** Las columnas importantes son `RO` y `AO` de cada pool. Con ellas calculamos la frecuencia alélica de cada población, que es la unidad de análisis de la genómica de poblaciones con Pool-seq.
+2. **Filtramos de otra forma.** No usamos filtros por calidad de genotipo (`GQ`) ni por equilibrio de Hardy-Weinberg, que son estándar en VCF de individuos. En cambio, filtramos por profundidad de cada sitio, por número de pools con datos (`NS`) y por frecuencia `AO/(AO+RO)`, como hicimos en la sección 1.5.
+3. **Necesitamos los tamaños de los pools.** Los programas de Pool-seq piden, además del VCF, cuántos cromosomas haploides hay en cada pool (el archivo `pool_sizes.tsv` que vimos en Day01_03: 100 moscas = 200). Con eso corrigen el muestreo de individuos al armar el pool.
+4. **Siempre conviene decirlo explícitamente.** Al compartir o publicar un VCF de Pool-seq, hay que indicar que las columnas son pools, para que nadie lea `0/1` como un heterocigoto.
+
+<details>
+<summary><strong>¿Qué hace la opción <code>-K</code> de FreeBayes si igual aparece <code>GT</code>?</strong></summary>
+
+Con `-K` (`--pooled-continuous`), FreeBayes reporta **todos los alelos que pasan los filtros de entrada** (en nuestro caso `-C 1` y `-F 0.01`), sin importar qué genotipo resulte del modelo. Así se comporta como un llamador basado en **frecuencias de observación**, que es lo que necesitamos en Pool-seq, donde no sabemos cuántas copias de cada alelo hay realmente en el pool.
+
+Sin embargo, el modelo de genotipos de FreeBayes sigue funcionando con su ploidía por defecto (2), así que igual escribe `GT`, `GQ` y `GL` con forma diploide. Son un subproducto del formato y **no describen la población**. Por eso, al leer los datos por muestra (punto 6), nos fijaremos en `RO` y `AO`.
+
+FreeBayes tiene otra opción para pools, `-J` (`--pooled-discrete`), que sí modela genotipos dentro del pool, pero exige indicar con `--ploidy` el número de copias del genoma en cada muestra (por ejemplo, 200 para un pool de 100 moscas diploides). Es más costosa computacionalmente, y por eso en estudios con muchos pools grandes se suele preferir `-K` y dejar el modelado de frecuencias para programas especializados como `poolfstat` o `BayPass`.
+
+El paper de Camus *et al.* (2025) en el que se basa nuestro estudio combina ambos tipos de datos: pools (Pool-seq) e individuos (Ind-seq) en un mismo análisis, usando una versión de BayPass adaptada para eso. Es un buen ejemplo de que la distinción importa: cada tipo de dato aporta su información de forma diferente.
+
+</details>
+
+#### 1. Ver el encabezado (*header*)
+
+El encabezado contiene los metadatos: los comandos usados, la referencia y, lo más importante, la **definición de todas las etiquetas** (como DP, QUAL, AO) que aparecen después en los datos.
 
 ```bash
 # -h muestra solo el encabezado
 bcftools view -h Dsuzukii_chr1_final.vcf.gz | less -S
 ```
 
-2. Ver los registros de variantes: Para examinar los datos propiamente tales (los SNPs), usamos el comando sin el flag -h. Usamos less -S para poder desplazarnos horizontalmente sin que las líneas se corten.
+Para salir de `less` presionen `q`. Las líneas del encabezado comienzan con `##` y tienen tres tipos principales:
+
+```text
+##INFO=<ID=MQM,Number=A,Type=Float,Description="Mean mapping quality of observed alternate alleles">
+##FORMAT=<ID=AO,Number=A,Type=Integer,Description="Alternate allele observation count">
+##bcftools_concatCommand=concat -f resultado_completo/lista_vcfs.txt -a -Oz -o resultado_completo/Dsuzukii_chr1_final.vcf.gz; Date=Mon Jan 12 23:02:14 2026
+#CHROM  POS  ID  REF  ALT  QUAL  FILTER  INFO  FORMAT  SRR10260022  SRR10260016  SRR10260014  DSTEMU01
+```
+
+- `##INFO`: etiquetas que describen el **sitio** (sumando todas las muestras). Van en la columna 8.
+- `##FORMAT`: etiquetas que describen cada **muestra** en ese sitio. Van en las columnas 10 en adelante.
+- `##bcftools_...Command`: la historia del archivo, como las líneas `@PG` del BAM. Aquí vemos cuándo y cómo se concatenaron las ventanas, y también queda registrado nuestro propio `bcftools view -h`.
+- `#CHROM ...`: la última línea del encabezado tiene los nombres de las columnas. Las últimas cuatro son nuestras muestras, en el orden en que aparecerán sus datos.
+
+<details>
+<summary><strong>¿Cómo leer una definición <code>##INFO</code> o <code>##FORMAT</code>?</strong></summary>
+
+Cada definición tiene cuatro partes:
+
+| Parte | Ejemplo | Significado |
+|:--|:--|:--|
+| `ID` | `MQM` | Nombre corto de la etiqueta, el que aparece en los datos. |
+| `Number` | `A`, `R`, `G`, `1` | Cuántos valores tiene: `1` = un valor; `A` = uno por cada alelo **alternativo**; `R` = uno por cada alelo, **incluida la referencia**; `G` = uno por cada **genotipo** posible. |
+| `Type` | `Integer`, `Float`, `String` | Tipo de dato: entero, decimal o texto. |
+| `Description` | `"Mean mapping quality of observed alternate alleles"` | Qué significa, en palabras. |
+
+Por eso, en un sitio con dos alelos alternativos (`ALT=G,T`), las etiquetas con `Number=A` tienen dos valores separados por coma (por ejemplo `AO=1,1`). Y la advertencia `GQ should be declared as Type=Integer` que vimos antes viene justamente de esta línea: FreeBayes declaró `GQ` como `Float`.
+
+</details>
+
+<details>
+<summary><strong>Las etiquetas INFO de FreeBayes más útiles</strong></summary>
+
+FreeBayes reporta muchas etiquetas. Estas son las que más usaremos o veremos en los filtros. Para varias existe una versión para el alelo alternativo y otra para la referencia (terminada en `R`, por ejemplo `MQM`/`MQMR`).
+
+| Etiqueta | Significado | ¿Para qué sirve? |
+|:--|:--|:--|
+| `DP` | Profundidad total en el sitio (todas las muestras) | Filtrar sitios con poca cobertura o con cobertura excesiva (repetidos). |
+| `RO` / `AO` | Lecturas que apoyan la referencia / el alternativo | Calcular la frecuencia alélica: `AO / (AO + RO)`. |
+| `NS` | Número de muestras con datos | Exigir que todos los pools tengan información. |
+| `TYPE` | Tipo de variante: `snp`, `mnp`, `ins`, `del`, `complex` | Quedarnos solo con SNPs. |
+| `NUMALT` | Número de alelos alternativos | Identificar sitios multialélicos. |
+| `MQM` / `MQMR` | MAPQ promedio de las lecturas con el alternativo / la referencia | Si `MQM` es mucho menor que `MQMR`, el alternativo viene de lecturas mal ubicadas. |
+| `SAF` / `SAR` | Lecturas con el alternativo en la hebra *forward* / *reverse* | Detectar sesgo de hebra. |
+| `SRP`, `SAP` | Sesgo de hebra para referencia / alternativo (escala Phred) | Valores altos = sesgo, probable artefacto. |
+| `RPL` / `RPR` | Lecturas con el alternativo a la izquierda / derecha de la posición | Detectar sesgo de posición. |
+| `EPP`, `EPPR` | Sesgo de que el alelo aparezca en los extremos de las lecturas (Phred) | Valores altos = el alelo aparece solo en los bordes, típico de errores. |
+| `AB` | Balance alélico en heterocigotos | Pensado para individuos diploides; poco útil en Pool-seq. |
+| `PAIRED` / `PAIREDR` | Proporción del alelo apoyada por pares bien mapeados | Valores bajos sugieren problemas de mapeo. |
+| `AC`, `AF`, `AN` | Conteo, frecuencia y número de alelos **según los genotipos llamados** | En Pool-seq **no** representan la frecuencia del pool (ver abajo). |
+| `CIGAR` | Cómo se alinea el alelo alternativo con la referencia | `1X` = 1 base distinta; más complejo en indels y MNPs. |
+
+Para ver la definición completa de cualquier etiqueta: `bcftools view -h Dsuzukii_chr1_final.vcf.gz | grep "ID=MQM,"`.
+
+</details>
+
+#### 2. Ver los registros de variantes
+
+Para examinar los datos propiamente tales, usamos `-H`. Con `less -S` podemos desplazarnos horizontalmente (flechas izquierda/derecha) sin que las líneas se corten.
 
 ```bash
 # -H omite el encabezado para ir directo a los datos
 bcftools view -H Dsuzukii_chr1_final.vcf.gz | less -S
 ```
 
-3. Resumen estadístico (Stats): Antes de mirar línea por línea, es mejor tener una visión global: ¿Cuántos SNPs hay? ¿Cuál es la calidad promedio? ¿Cuántas transiciones y transversiones?
+Las primeras líneas se ven así (acortamos la columna INFO):
+
+```text
+#CHROM          POS   ID  REF            ALT                                  QUAL         FILTER  INFO
+chrNC_092080.1  3186  .   A              C                                    0.000706478  .       AB=0.25;AC=1;AF=0.125;AN=8;AO=1;DP=14;...;MQM=35;MQMR=36.7692;NS=4;...
+chrNC_092080.1  3198  .   G              C                                    0.000201139  .       AB=0;AC=0;AF=0;AN=8;AO=1;DP=22;...
+chrNC_092080.1  3251  .   A              G,T                                  8.49322e-09  .       AO=1,1;DP=59;...
+chrNC_092080.1  3275  .   CATAGCC        CAACC,CATAGCGCC,TATAGCC,...(9 ALT)    4.45721e-05  .       ...
+chrNC_092080.1  3301  .   GGAACAAGGG     AGAATAAAGG,AGAACACGGG,...(11 ALT)     139.034      .       ...
+```
+
+| Columna | Ejemplo | Significado |
+|:--|:--|:--|
+| `CHROM`, `POS` | `chrNC_092080.1`, `3186` | Cromosoma y posición (base 1). |
+| `ID` | `.` | Identificador de la variante en una base de datos (por ejemplo dbSNP); `.` = sin identificador. |
+| `REF` / `ALT` | `A` / `C` | Alelo de la referencia y alelo(s) alternativo(s). |
+| `QUAL` | `0.000706478` | Confianza (escala Phred) en que el sitio **es variable**. QUAL 20 = 99 %; QUAL 0,0007 = prácticamente ninguna confianza. |
+| `FILTER` | `.` | Resultado de filtros; `.` = no se ha aplicado ninguno. Por eso este VCF es "crudo". |
+| `INFO` | `DP=14;AO=1;...` | Etiquetas del sitio, separadas por `;`. |
+| `FORMAT` + muestras | `GT:GQ:DP:AD:...` y luego un bloque por muestra | Los datos de cada pool (ver punto 6). |
+
+**Lo que nos dicen estas primeras líneas:**
+
+- Casi todos estos sitios tienen **QUAL cercano a 0** y **AO=1**: una sola lectura, en una sola muestra, muestra un alelo distinto. Lo más probable es que sea un **error de secuenciación**. Esto es esperable con los parámetros que usamos: `-K` reporta todos los alelos que pasen los filtros de entrada, y con `-C 1` basta **una** lectura con el alelo alternativo. FreeBayes está diseñado así a propósito: reporta registros aunque tengan muy baja probabilidad de ser variables, esperando que el usuario los filtre después.
+- Los sitios **3275, 3288 y 3301** tienen variantes "complejas" con muchos alelos alternativos distintos (9 a más de 10 por sitio). Están en la misma **región repetida en tándem** (`...CATAGCCCTAACAGTGGCCTTAA...`) donde vimos lecturas con MAPQ bajo al inspeccionar el BAM (Day02_02). Cuando las lecturas no están bien ubicadas, el llamado de variantes se llena de alelos espurios, aunque alguno tenga QUAL alto (139 en el sitio 3301).
+- **La lección:** un VCF crudo es una lista de *candidatos*, no de variantes. El filtrado no es opcional.
+
+#### 3. Resumen estadístico (*stats*)
+
+Antes de mirar línea por línea, es mejor tener una visión global: ¿cuántos SNPs hay? ¿cuál es la calidad? ¿cuántas transiciones y transversiones?
 
 ```bash
 # Generar un reporte estadístico rápido
@@ -380,32 +506,149 @@ bcftools stats Dsuzukii_chr1_final.vcf.gz > stats.txt
 grep ^SN stats.txt
 ```
 
-4. Consultar regiones específicas: Si queremos ver qué está pasando en una coordenada exacta del cromosoma (por ejemplo, entre la base 1.000.000 y 1.050.000):
+```text
+SN  0  number of samples:                 4
+SN  0  number of records:                 2219853
+SN  0  number of no-ALTs:                 0
+SN  0  number of SNPs:                    1977322
+SN  0  number of MNPs:                    479022
+SN  0  number of indels:                  132369
+SN  0  number of others:                  111124
+SN  0  number of multiallelic sites:      538022
+SN  0  number of multiallelic SNP sites:  89994
+```
+
+| Línea | Significado |
+|:--|:--|
+| `records` | Filas (sitios) del VCF: 2,2 millones en un cromosoma de 26,65 Mb, es decir, **un "sitio variable" cada ~12 pb**. Es muchísimo: la mayoría son errores. |
+| `SNPs` | Filas con al menos un alelo que cambia una sola base. |
+| `MNPs` | *Multi-Nucleotide Polymorphisms*: varias bases contiguas cambiadas a la vez (por ejemplo `CC>TT`). |
+| `indels` | Inserciones o deleciones. |
+| `others` | Variantes complejas que combinan tipos (por ejemplo `ACT>TCGA`). |
+| `multiallelic sites` | Sitios con más de un alelo alternativo. |
+
+Una fila puede contarse en varias categorías (si tiene un alelo SNP y otro indel, suma en ambas), por eso los totales no cuadran con `records`.
+
+<details>
+<summary><strong>Otras secciones de <code>stats.txt</code>: Ts/Tv, singletons y calidad</strong></summary>
+
+Pueden ver cada sección con `grep`:
+
+```bash
+grep ^TSTV stats.txt
+grep ^SiS  stats.txt
+grep ^QUAL stats.txt | head -n 5
+```
+
+**Ts/Tv (transiciones/transversiones).**
+
+```text
+TSTV  0  857318  987911  0.87  ...
+```
+
+- Una **transición** cambia una purina por otra (A↔G) o una pirimidina por otra (C↔T). Una **transversión** cambia una purina por una pirimidina (A↔C, A↔T, G↔C, G↔T).
+- Hay 4 transiciones posibles y 8 transversiones. Si las "variantes" fueran **errores al azar**, esperaríamos Ts/Tv ≈ 0,5.
+- En las variantes **reales**, por razones bioquímicas, las transiciones son más frecuentes: en genomas de *Drosophila* el Ts/Tv suele estar por sobre 1, típicamente cerca de 2 en SNPs de buena calidad.
+- **Nuestro VCF crudo tiene Ts/Tv = 0,87**: está mucho más cerca de lo esperado por azar que de lo esperado para variantes reales. Esto confirma que el VCF crudo está dominado por errores. Es un buen indicador para revisar **después** de filtrar: si el filtrado funcionó, el Ts/Tv debería subir.
+
+**Singletons.**
+
+```text
+SiS  0  1  1004363  ...
+```
+
+Un millón de SNPs (la mitad del total) tienen el alelo alternativo **en un solo genotipo llamado** (AC=1). La mayoría corresponde a lo que vimos en las primeras líneas: una lectura aislada con una base distinta.
+
+**Calidad.**
+
+```text
+QUAL  0  0.0  808908  ...
+QUAL  0  0.1  103380  ...
+QUAL  0  0.2  59946   ...
+```
+
+La sección `QUAL` es un histograma: cuántos SNPs hay en cada valor de calidad. **Más de 800.000 SNPs tienen QUAL menor a 0,1**, y la gran mayoría tiene QUAL bajo 20. Solo una pequeña fracción supera el umbral `QUAL>20` que usamos al filtrar. Con todos los filtros, de los ~2,2 millones de registros quedan del orden de **68 mil SNPs bialélicos** de buena calidad.
+
+**AF.** La sección `AF` agrupa los SNPs por frecuencia alélica, pero esa frecuencia se calcula a partir de los **genotipos** (campo `GT`), que en Pool-seq no tienen sentido biológico (ver punto 6). Para Pool-seq usaremos `AO / (AO + RO)`.
+
+Si quieren gráficos de estas estadísticas, `bcftools` incluye `plot-vcfstats` (requiere Python con matplotlib), que genera un PDF a partir de `stats.txt`.
+
+</details>
+
+#### 4. Consultar regiones específicas
+
+Si queremos ver qué está pasando en una zona exacta del cromosoma (por ejemplo, entre la base 1.000.000 y 1.050.000):
 
 ```bash
 # El flag -r permite filtrar por región instantáneamente gracias al índice .tbi
 bcftools view -r chrNC_092080.1:1000000-1050000 Dsuzukii_chr1_final.vcf.gz | bcftools view -H | wc -l
 ```
 
-5. Extraer información específica (Query): Este comando es útil para "limpiar" la vista. Si solo queremos ver la posición, el alelo de referencia, el alternativo y la profundidad total (DP):
+Resultado: `3930` registros en 50 kb, es decir, uno cada ~13 pb, la misma densidad que en todo el cromosoma. Gracias al índice `.tbi`, bcftools salta directamente a esa región sin leer el resto del archivo. Prueben repetir el conteo sobre el VCF filtrado para comparar.
+
+#### 5. Extraer información específica (*query*)
+
+`bcftools query` imprime solo las columnas que pedimos, en el formato que pedimos. Cada `%ETIQUETA` es un campo, `\t` es una tabulación y `\n` un salto de línea. Si solo queremos ver la posición, el alelo de referencia, el alternativo y la profundidad total (DP):
 
 ```bash
 bcftools query -f '%CHROM\t%POS\t%REF\t%ALT\t%INFO/DP\n' Dsuzukii_chr1_final.vcf.gz | head -n 20
 ```
 
-6. Extraer información específica (Query): incluyendo más información:
+```text
+chrNC_092080.1  3186  A  C    14
+chrNC_092080.1  3198  G  C    22
+chrNC_092080.1  3199  G  T    22
+...
+chrNC_092080.1  3251  A  G,T  59
+...
+```
+
+Al final aparecerá `[query_vcf] Error: cannot write to standard output`. Igual que el *broken pipe* de samtools, **no es un error real**: `head` cortó la salida después de 20 líneas y bcftools avisa que ya no pudo seguir escribiendo.
+
+#### 6. Extraer información por muestra
+
+Lo que está entre corchetes `[ ]` se repite **para cada muestra**, en el orden del encabezado (SRR10260022, SRR10260016, SRR10260014, DSTEMU01):
 
 ```bash
 bcftools query -f '%CHROM\t%POS\t%REF\t%ALT\t%INFO/DP[\t%GT\t%DP\t%AD\t%RO\t%QR\t%AO\t%QA\t%GL]\n' Dsuzukii_chr1_final.vcf.gz | head -n 1
 ```
 
+Ordenado como tabla, el primer sitio (posición 3186, `A`→`C`, DP total = 14) se ve así:
+
+| Muestra | GT | DP | AD | RO | QR | AO | QA | GL (0/0, 0/1, 1/1) |
+|:--|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--|
+| SRR10260022 | 0/0 | 2 | 2,0 | 2 | 74 | 0 | 0 | 0, −0,60, −5,02 |
+| SRR10260016 | 0/0 | 4 | 4,0 | 4 | 125 | 0 | 0 | 0, −1,20, −10,08 |
+| SRR10260014 | **0/1** | 4 | 3,1 | 3 | 111 | **1** | **13** | −0,09, **0**, −6,32 |
+| DSTEMU01 | 0/0 | 4 | 4,0 | 4 | 148 | 0 | 0 | 0, −1,20, −12,51 |
+
 | Etiqueta | Nombre completo | Descripción |
-| :------: | :-------------: | :---------: |
-| GT | Genotype | El genotipo asignado (`0/0`, `0/1`, `1/1`). **En datos Pool-seq este campo no representa el genotipo de un individuo**; la información útil es la frecuencia del alelo en el pool, que se calcula con AO / (AO + RO) |
-| DP | Read Depth | Cobertura total de reads en esta posición para la muestra |
-| AD | Allele Depth | Profundidad por alelo. Se reporta como: `n_reads_Ref`, `n_reads_Alt` |
-| RO | Reference Observation | Número de reads que apoyan al alelo de la Referencia |
-| AO | Alternate Observation | Número de reads que apoyan al alelo Alternativo |
-| QR | Quality Reference | Suma de las calidades de base (Phred) de los reads de referencia |
-| QA | Quality Alternate | Suma de las calidades de base de los reads alternativos |
-| GL | Genotype Likelihood | Probabilidades de los genotipos (RR, RA, AA) en escala log10​ |
+|:--|:--|:--|
+| GT | Genotype | El genotipo asignado (`0/0`, `0/1`, `1/1`). **En datos Pool-seq este campo no representa el genotipo de un individuo**; la información útil es la frecuencia del alelo en el pool, que se calcula con AO / (AO + RO). |
+| DP | Read Depth | Cobertura total de reads en esta posición para la muestra. |
+| AD | Allele Depth | Profundidad por alelo. Se reporta como: `n_reads_Ref`, `n_reads_Alt`. |
+| RO | Reference Observation | Número de reads que apoyan al alelo de la referencia. |
+| AO | Alternate Observation | Número de reads que apoyan al alelo alternativo. |
+| QR | Quality Reference | Suma de las calidades de base (Phred) de los reads de referencia. |
+| QA | Quality Alternate | Suma de las calidades de base de los reads alternativos. |
+| GL | Genotype Likelihood | Verosimilitud de cada genotipo posible (0/0, 0/1, 1/1) en escala log10. |
+
+**Leyendo este sitio:**
+
+- Solo `SRR10260014` tiene el alelo `C`, en **1 de 4 lecturas** (`AO=1`, `RO=3`).
+- Esa única lectura tiene `QA=13`: como `QA` es la **suma** de calidades y hay una sola lectura, esa base tiene calidad Q13 (~5 % de probabilidad de error). Las bases de referencia, en cambio, promedian ~Q37 (`QR=111` / 3 lecturas). Todo apunta a un error de secuenciación.
+- FreeBayes le asignó `GT=0/1`, pero con muy poca evidencia, y el `QUAL` del sitio es 0,0007. En Pool-seq, la "frecuencia" en ese pool sería 1/4 = 0,25, pero con 4 lecturas esa estimación no vale nada. Este sitio no sobrevive al filtrado.
+
+<details>
+<summary><strong>¿Cómo leer los Genotype Likelihoods (GL)?</strong></summary>
+
+Para cada muestra, `GL` entrega tres números: la verosimilitud de los genotipos `0/0`, `0/1` y `1/1`, es decir, qué tan probable es observar estas lecturas **si** el genotipo fuera cada uno de ellos. Están en escala **log10** y normalizados para que el genotipo más verosímil tenga 0:
+
+- Una diferencia de **1** entre dos valores significa que un genotipo es **10 veces** más verosímil que el otro; una diferencia de 2, 100 veces, y así sucesivamente.
+- `SRR10260016`: `0, −1,20, −10,08` → `0/0` es el más verosímil; `0/1` es 10^1,2 ≈ 16 veces menos verosímil, y `1/1` es prácticamente imposible. Con 4 lecturas, todas `A`, es razonable, pero no es una certeza absoluta.
+- `SRR10260022`: `0, −0,60, −5,02` → con solo 2 lecturas, `0/0` es apenas 10^0,6 ≈ 4 veces más verosímil que `0/1`. **Menos lecturas = menos diferencia entre genotipos = más incertidumbre.**
+- `SRR10260014`: `−0,09, 0, −6,32` → `0/1` gana, pero `0/0` es casi igual de verosímil (10^0,09 ≈ 1,2 veces). FreeBayes eligió `0/1`, pero en realidad no puede distinguir entre ambos.
+
+Este es el problema que discutimos en la sección 1.1: un genotipo "duro" (`GT`) oculta la incertidumbre, mientras que los **GL** la conservan. Por eso, con baja profundidad, programas como ANGSD (Day02_04) trabajan directamente con las verosimilitudes en lugar de los genotipos.
+
+</details>

@@ -1,139 +1,186 @@
 # ==============================================================================
-# ANALISIS DE DIVERSIDAD GENETICA EN ORESTIAS
+# 03b. ANÁLISIS DE DIVERSIDAD GENÉTICA EN ORESTIAS
+# ==============================================================================
+# Entrada: datos/03_diversidad/ (het_*.het y orestias_pi.txt de pixy)
+#          y datos/metadatos_orestias.csv
+# Salida:  figuras/03_diversidad/ (gráficos y tablas)
+# Antes de correr: Session > Set Working Directory > To Source File Location
 # ==============================================================================
 
-# ==============================================================================
-# 1. PREPARACIÓN DEL ENTORNO
-# ==============================================================================
+source("00_config_local.R")
+dir_out <- carpeta_figuras("03_diversidad")
 
-# Cargar librerías necesarias
-library(ggplot2)
-library(dplyr)
+archivos_het <- file.path(dir_div, paste0("het_", pob_niveles, ".het"))
+archivo_het_global <- file.path(dir_div, "het_global.het")
+archivo_pixy <- file.path(dir_div, "orestias_pi.txt")
+exigir_archivos(c(archivos_het, archivo_het_global, archivo_pixy))
 
-# Definir ruta de trabajo (Cambiar a la carpeta donde están tus archivos)
-#setwd("C:/Users/pamel/Dropbox/CursoEnero2026/DataOrestias/CursoEnero2026_Orestias/div_gen_orestias")
-
-# Cargar metadatos
-# Estos vinculan cada ID del pez con su localidad de origen
-meta <- read.csv("metadatos_orestias.csv") 
+meta <- leer_metadatos()
 
 # ==============================================================================
-# 2. ANÁLISIS DE HETEROCIGOSIDAD Y ENDOGAMIA (FIS)
+# 1. HETEROCIGOSIDAD Y ENDOGAMIA (FIS)
 # ==============================================================================
 
-# Cargar resultados de VCFtools (.het)
-het <- read.table("orestias_total.het", header=TRUE)
+# Lee un archivo .het de vcftools y calcula Ho y He por individuo
+leer_het <- function(archivo) {
+  read.table(archivo, header = TRUE, check.names = FALSE) %>%
+    rename(O_HOM = `O(HOM)`, E_HOM = `E(HOM)`) %>%
+    mutate(Ho = (N_SITES - O_HOM) / N_SITES,   # heterocigosidad observada
+           He = (N_SITES - E_HOM) / N_SITES)   # heterocigosidad esperada (HWE)
+}
 
-# Unir datos genéticos con metadatos
-het_final <- merge(het, meta, by="INDV")
+# --- Por población: este F sí es un FIS ---
+het_pop <- map2_dfr(archivos_het, pob_niveles,
+                    ~ leer_het(.x) %>% mutate(Archivo_pob = .y))
 
-# Calcular Heterocigosidad Observada (Ho)
-# La fórmula es: (Sitios Totales - Homocigotos Observados) / Sitios Totales
-het_final$Ho <- (het_final$N_SITES - het_final$O.HOM.) / het_final$N_SITES
+# --- Global (las 4 poblaciones juntas): para comparar ---
+het_global <- leer_het(archivo_het_global)
 
-# --- Gráfico 1: Heterocigosidad Observada ---
-# ¿Qué poblaciones tienen mayor variabilidad genética individual?
-ggplot(het_final, aes(x=Poblacion, y=Ho, fill=Poblacion)) +
-  geom_boxplot(alpha=0.7) +
-  labs(title="Heterocigosidad Observada (Ho) por Población", 
-       subtitle="Refleja la variabilidad genética actual de los individuos",
-       y="Ho", x="Localidad") +
-  theme_minimal()
+revisar_cruce(het_pop$INDV, meta, "Heterocigosidad")
 
-# --- Gráfico 2: Coeficiente de Endogamia (FIS) ---
-# Valores > 0 indican un déficit de heterocigotos (posible endogamia)
-ggplot(het_final, aes(x=Poblacion, y=F, fill=Poblacion)) +
-  geom_boxplot(alpha=0.7) +
-  geom_hline(yintercept=0, linetype="dashed", color="red", size=1) +
-  labs(title="Coeficiente de Endogamia (FIS)", 
-       subtitle="Valores positivos sugieren apareamiento entre parientes o aislamiento",
-       y="F (Inbreeding)", x="Localidad") +
-  theme_minimal()
+het_pop <- inner_join(het_pop, meta, by = "INDV")
 
-# ==============================================================================
-# 3. ANÁLISIS DE DIVERSIDAD NUCLEOTÍDICA (Pi)
-# ==============================================================================
+# Control: la población del archivo debe coincidir con la de los metadatos
+discordantes <- filter(het_pop, as.character(Poblacion) != Archivo_pob)
+if (nrow(discordantes) > 0) {
+  warning("Hay individuos cuya población en los .txt no coincide con los metadatos: ",
+          paste(discordantes$INDV, collapse = ", "))
+}
 
-# Leer archivos .pi
-pi_asc <- read.table("pi_Ascotan.sites.pi", header=TRUE) %>% mutate(Pob="Ascotan")
-pi_car <- read.table("pi_Carcote.sites.pi", header=TRUE) %>% mutate(Pob="Carcote")
-pi_chu <- read.table("pi_Chungara.sites.pi", header=TRUE) %>% mutate(Pob="Chungara")
-pi_lau <- read.table("pi_Lauca.sites.pi", header=TRUE) %>% mutate(Pob="Lauca")
+# --- Gráfico 1: Heterocigosidad observada por población ---
+g_ho <- ggplot(het_pop, aes(x = Poblacion, y = Ho, fill = Poblacion)) +
+  geom_boxplot(alpha = 0.7, outlier.shape = NA) +
+  geom_jitter(width = 0.15, alpha = 0.5, size = 1.5) +
+  escala_fill_pob +
+  scale_x_discrete(labels = pob_etiquetas) +
+  labs(title = "Heterocigosidad observada (Ho) por población",
+       subtitle = "Cada punto es un individuo; Ho calculada sobre los SNPs del set de diversidad",
+       y = "Ho", x = NULL) +
+  theme_minimal() +
+  theme(legend.position = "none")
 
-pi_total <- rbind(pi_asc, pi_car, pi_chu, pi_lau)
+ggsave(file.path(dir_out, "01_Heterocigosidad_Ho.png"), g_ho, width = 8, height = 6, dpi = 300)
 
-# --- Gráfico 3: Distribución de Pi ---
-ggplot(pi_total, aes(x=PI, fill=Pob)) +
-  geom_density(alpha=0.5) +
-  # Ajustar xlim fijo a 0.05 o 0.5
-  coord_cartesian(xlim = c(0, 0.05)) + 
-  labs(title="Distribución de la Diversidad Nucleotídica (Pi)", 
-       subtitle="Curvas desplazadas a la derecha indican mayor diversidad",
-       x="Pi (por sitio)", y="Densidad") +
-  theme_minimal()
+# --- Gráfico 2: FIS por población vs. F global (efecto Wahlund) ---
+F_comparacion <- bind_rows(
+  het_pop %>% select(INDV, Poblacion, F) %>%
+    mutate(Calculo = "Por población (FIS)"),
+  het_global %>% select(INDV, F) %>%
+    inner_join(meta, by = "INDV") %>%
+    mutate(Calculo = "4 poblaciones juntas")
+) %>%
+  mutate(Calculo = factor(Calculo, levels = c("Por población (FIS)", "4 poblaciones juntas")))
 
-# Nota: El valor de pi depende de cuánta variación real hay.
-# Si el gráfico se ve 'cortado' con 0.05, es porque nuestras Orestias tienen sitios 
-# con mucha más divergencia de la que esperábamos inicialmente.
+g_fis <- ggplot(F_comparacion, aes(x = Poblacion, y = F, fill = Poblacion)) +
+  geom_boxplot(alpha = 0.7, outlier.shape = NA) +
+  geom_jitter(width = 0.15, alpha = 0.5, size = 1.5) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "red", linewidth = 0.8) +
+  facet_wrap(~ Calculo) +
+  escala_fill_pob +
+  scale_x_discrete(labels = pob_etiquetas) +
+  labs(title = "Coeficiente de endogamia individual (F)",
+       subtitle = "Izquierda: FIS dentro de cada población. Derecha: F con frecuencias del conjunto (incluye estructura)",
+       y = "F", x = NULL) +
+  theme_minimal() +
+  theme(legend.position = "none")
 
-# ==============================================================================
-# 4. RESUMEN ESTADÍSTICO PARA DISCUSIÓN
-# ==============================================================================
-
-# Calcular promedios usando na.rm = TRUE para evitar los NaN
-resumen_pi <- pi_total %>% 
-  group_by(Pob) %>% 
-  summarize(Pi_Promedio = mean(PI, na.rm = TRUE))
-
-print("Promedios de Diversidad Nucleotídica (Pi):")
-print(resumen_pi)
-
-resumen_het <- het_final %>% 
-  group_by(Poblacion) %>% 
-  summarize(FIS_Promedio = mean(F, na.rm = TRUE),
-            Ho_Promedio = mean(Ho, na.rm = TRUE))
-
-print("Promedios de FIS y Heterocigosidad:")
-print(resumen_het)
-
+ggsave(file.path(dir_out, "02_Endogamia_FIS_vs_global.png"), g_fis, width = 11, height = 6, dpi = 300)
 
 # ==============================================================================
-# 5. GUARDAR RESULTADOS (Exportar Gráficos)
+# 2. DIVERSIDAD NUCLEOTÍDICA POR SITIO (pixy, con sitios invariantes)
 # ==============================================================================
+# pixy entrega, para cada población y ventana, el numerador (count_diffs) y el
+# denominador (count_comparisons) de pi. El pi de la población se calcula
+# sumando ambos sobre todas las ventanas; NO promediando avg_pi.
 
-# Creamos una carpeta para los resultados si no existe
-if(!dir.exists("Graficos_Resultados")) dir.create("Graficos_Resultados")
+pixy <- read.delim(archivo_pixy, na.strings = c("NA", "nan", "NaN")) %>%
+  mutate(Poblacion = factor(pop, levels = pob_niveles))
 
-# 1. Guardar gráfico de Heterocigosidad
-# Volvemos a llamar al gráfico para asegurarnos que es el último en pantalla
-ggplot(het_final, aes(x=Poblacion, y=Ho, fill=Poblacion)) +
-  geom_boxplot(alpha=0.7) +
-  labs(title="Heterocigosidad Observada (Ho) por Población", y="Ho", x="Localidad") +
-  theme_minimal()
+if (any(is.na(pixy$Poblacion))) {
+  warning("Hay poblaciones en orestias_pi.txt que no están en pob_niveles: ",
+          paste(unique(pixy$pop[is.na(pixy$Poblacion)]), collapse = ", "))
+}
 
-ggsave("Graficos_Resultados/01_Heterocigosidad_Ho.png", width = 8, height = 6, dpi = 300)
+resumen_pixy <- pixy %>%
+  filter(!is.na(Poblacion)) %>%
+  group_by(Poblacion) %>%
+  summarize(Sitios_pixy = sum(no_sites, na.rm = TRUE),
+            Pi_sitio = sum(count_diffs, na.rm = TRUE) / sum(count_comparisons, na.rm = TRUE),
+            .groups = "drop")
 
-# 2. Guardar gráfico de FIS
-ggplot(het_final, aes(x=Poblacion, y=F, fill=Poblacion)) +
-  geom_boxplot(alpha=0.7) +
-  geom_hline(yintercept=0, linetype="dashed", color="red", size=1) +
-  labs(title="Coeficiente de Endogamia (FIS)", y="F (Inbreeding)", x="Localidad") +
-  theme_minimal()
+cat("\nPi por sitio (pixy):\n")
+print(resumen_pixy)
 
-ggsave("Graficos_Resultados/02_Endogamia_FIS.png", width = 8, height = 6, dpi = 300)
+# --- Gráfico 3: pi por sitio de cada población ---
+g_pixy <- ggplot(resumen_pixy, aes(x = Poblacion, y = Pi_sitio, fill = Poblacion)) +
+  geom_col(alpha = 0.8) +
+  geom_text(aes(label = formatC(Pi_sitio, format = "e", digits = 2)), vjust = -0.4, size = 3.5) +
+  escala_fill_pob +
+  scale_x_discrete(labels = pob_etiquetas) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.12))) +
+  labs(title = "Diversidad nucleotídica por sitio (pixy)",
+       subtitle = "Incluye los sitios invariantes y corrige por datos faltantes",
+       x = NULL, y = expression(pi ~ "por sitio")) +
+  theme_minimal() +
+  theme(legend.position = "none")
 
-# 3. Guardar gráfico de Pi
-ggplot(pi_total, aes(x=PI, fill=Pob)) +
-  geom_density(alpha=0.5) +
-  coord_cartesian(xlim = c(0, 0.05)) + 
-  labs(title="Distribución de la Diversidad Nucleotídica (Pi)", x="Pi (por sitio)", y="Densidad") +
-  theme_minimal()
+ggsave(file.path(dir_out, "03_Pi_por_sitio_pixy.png"), g_pixy, width = 8, height = 6, dpi = 300)
 
-ggsave("Graficos_Resultados/03_Distribucion_Pi.png", width = 8, height = 6, dpi = 300)
+# --- Gráfico 4: variación de pi entre ventanas ---
+# Solo ventanas con suficientes sitios; con pocos sitios, avg_pi es muy ruidoso.
+min_sitios_ventana <- 500
 
-# 4. Guardar las tablas de promedios en un archivo CSV
-write.csv(resumen_pi, "Graficos_Resultados/Tabla_Promedios_Pi.csv", row.names = FALSE)
-write.csv(resumen_het, "Graficos_Resultados/Tabla_Promedios_Heterocigosidad.csv", row.names = FALSE)
+g_ventanas <- pixy %>%
+  filter(!is.na(Poblacion), !is.na(avg_pi), no_sites >= min_sitios_ventana) %>%
+  ggplot(aes(x = Poblacion, y = avg_pi, fill = Poblacion)) +
+  geom_violin(alpha = 0.5, scale = "width") +
+  geom_boxplot(width = 0.15, outlier.size = 0.5) +
+  geom_point(data = resumen_pixy, aes(y = Pi_sitio), shape = 23, size = 3, fill = "white") +
+  escala_fill_pob +
+  scale_x_discrete(labels = pob_etiquetas) +
+  labs(title = "Variación de pi entre ventanas genómicas (100 kb)",
+       subtitle = paste0("Ventanas con al menos ", min_sitios_ventana,
+                         " sitios; rombo blanco: pi de la población"),
+       x = NULL, y = expression(pi ~ "por sitio en la ventana")) +
+  theme_minimal() +
+  theme(legend.position = "none")
 
-cat("¡Proceso completado! Los gráficos y tablas están en la carpeta 'Graficos_Resultados'.")
+ggsave(file.path(dir_out, "04_Pi_ventanas_pixy.png"), g_ventanas, width = 8, height = 6, dpi = 300)
 
+# ==============================================================================
+# 3. TABLA RESUMEN PARA LA DISCUSIÓN
+# ==============================================================================
+resumen_het <- het_pop %>%
+  group_by(Poblacion) %>%
+  summarize(n_individuos = n(),
+            Ho_promedio  = mean(Ho, na.rm = TRUE),
+            He_promedio  = mean(He, na.rm = TRUE),
+            FIS_promedio = mean(F,  na.rm = TRUE),
+            .groups = "drop")
+
+F_global_prom <- F_comparacion %>%
+  filter(Calculo == "4 poblaciones juntas") %>%
+  group_by(Poblacion) %>%
+  summarize(F_global_promedio = mean(F, na.rm = TRUE), .groups = "drop")
+
+tabla_diversidad <- resumen_het %>%
+  left_join(F_global_prom, by = "Poblacion") %>%
+  left_join(resumen_pixy, by = "Poblacion") %>%
+  mutate(across(c(Ho_promedio, He_promedio, FIS_promedio, F_global_promedio), ~ round(.x, 4)),
+         Pi_sitio = signif(Pi_sitio, 3))
+
+cat("\n==================== RESUMEN DE DIVERSIDAD ====================\n")
+print(as.data.frame(tabla_diversidad))
+
+write.csv(tabla_diversidad, file.path(dir_out, "Tabla_Diversidad_Orestias.csv"), row.names = FALSE)
+
+cat("\n¡Proceso completado! Gráficos y tabla en:", dir_out, "\n")
+
+# ------------------------------------------------------------------------------
+# PARA PENSAR
+# ------------------------------------------------------------------------------
+# 1. ¿Cuánto cambia F entre el cálculo por población y el global? ¿Por qué?
+# 2. ¿Ho y He son parecidas dentro de cada población? ¿Qué indicaría Ho << He?
+# 3. ¿Coincide el orden de las poblaciones en Ho y en pi? (Usa la proporción de
+#    SNPs polimórficos de cada especie que contaste en la sección 1c de la guía.)
+# 4. ¿Qué población tiene más SNPs monomórficos? ¿Cómo se relaciona con su historia?

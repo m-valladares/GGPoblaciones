@@ -147,7 +147,7 @@ Con el ambiente `fastp_trim` activo, ya podemos correr FastQC sobre todas las mu
 
 ```bash
 cd "${RAW}"
-fastqc -t 4 -o "${OUT_QC}" *.fq.gz
+fastqc -t 4 --outdir "${OUT_QC}" *.fq.gz
 
 # Revisemos qué se generó: un .html y un .zip por cada archivo FASTQ
 ls -lh "${OUT_QC}"

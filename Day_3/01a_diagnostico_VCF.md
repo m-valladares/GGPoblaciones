@@ -43,7 +43,7 @@ Antes de diagnosticar el VCF, conviene saber leerlo. Un VCF (*Variant Call Forma
 
 Las líneas que empiezan con `##` describen el archivo: qué programa lo generó, qué scaffolds tiene el genoma de referencia y qué significa cada campo. La última línea del encabezado empieza con un solo `#` y tiene los nombres de las columnas.
 
-> **Ojo con el vocabulario.** En la clase del Día 2 ("Del FASTQ al VCF") el esquema separa los **metadatos** (`##`) del **encabezado de columnas** (la línea `#CHROM`). Para bcftools, en cambio, el *header* (`bcftools view -h`) incluye las dos cosas: todos los metadatos más la línea `#CHROM`. Aquí usamos "encabezado" en el sentido de bcftools.
+> **Ojo con el vocabulario.** En las diapositivas del taller ("¿Qué es un VCF?") el esquema separa los **metadatos** (`##`) del **encabezado de columnas** (la línea `#CHROM`). Para bcftools, en cambio, el *header* (`bcftools view -h`) incluye las dos cosas: todos los metadatos más la línea `#CHROM`. Aquí usamos "encabezado" en el sentido de bcftools.
 
 ```bash
 # ¿Cuántas líneas tiene el encabezado?

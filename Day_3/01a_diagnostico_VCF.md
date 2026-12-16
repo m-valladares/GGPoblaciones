@@ -150,7 +150,7 @@ scaffold_0  6942  .  T  C     5.97833  .  DP=1;SGB=-0.0042;MQ0F=0;AC=2;AN=2;DP4=
 | | `DP4=0,0,1,0` | Cuatro conteos de lecturas de buena calidad, en este orden: REF en hebra + (**0**), REF en hebra − (**0**), ALT en hebra + (**1**), ALT en hebra − (**0**). En todo el sitio hay **una sola lectura**: dice G (el ALT) y está en la hebra + |
 | | `MQ=42` | Calidad de mapeo promedio de las lecturas (alta) |
 | `FORMAT` | `GT:PL:DP:AD:GQ` | El orden de los campos de cada pez (los vemos en la sección siguiente) |
-| `ASC02`, `ASC03` | `./.:0,0,0:0:0,0:0` | Estos dos peces no tienen datos en este sitio (`./.`, 0 lecturas) |
+| `ASC02`, `ASC03` | `./.:0,0,0:0:0,0:0` | Estos dos peces (los primeros de las 60 columnas) no tienen datos en este sitio (`./.`, 0 lecturas). La única lectura, la de la G, viene de **otro** pez, más a la derecha en la misma fila |
 
 > **¿Y en una especie modelo?** En humanos, ratón, vacuno o arroz existen bases de datos públicas de variantes ya conocidas. La más usada es **dbSNP**, donde cada SNP descrito tiene un identificador `rs` (*reference SNP*) seguido de un número. Si el VCF se anota con esa base (por ejemplo, con `bcftools annotate`), la columna `ID` muestra ese código en vez del punto. Así, una fila de un VCF humano podría verse así:
 >

@@ -147,7 +147,7 @@ scaffold_0  6942  .  T  C     5.97833  .  DP=1;SGB=-0.0042;MQ0F=0;AC=2;AN=2;DP4=
 | `FILTER` | `.` | Todavía no se aplicó ningún filtro |
 | `INFO` | `DP=1` | **Una sola lectura** cubre este sitio, sumando los 60 peces |
 | | `AC=2;AN=2` | Solo un pez tiene genotipo (2 copias = 1 pez diploide), y sus 2 copias serían G (`AC=2`)... con una única lectura |
-| | `DP4=0,0,1,0` | Lecturas que apoyan REF (hebra +, hebra −) y ALT (hebra +, hebra −): la única lectura dice G |
+| | `DP4=0,0,1,0` | Cuatro conteos de lecturas de buena calidad, en este orden: REF en hebra + (**0**), REF en hebra − (**0**), ALT en hebra + (**1**), ALT en hebra − (**0**). En todo el sitio hay **una sola lectura**: dice G (el ALT) y está en la hebra + |
 | | `MQ=42` | Calidad de mapeo promedio de las lecturas (alta) |
 | `FORMAT` | `GT:PL:DP:AD:GQ` | El orden de los campos de cada pez (los vemos en la sección siguiente) |
 | `ASC02`, `ASC03` | `./.:0,0,0:0:0,0:0` | Estos dos peces no tienen datos en este sitio (`./.`, 0 lecturas) |

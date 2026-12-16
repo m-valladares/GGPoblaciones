@@ -78,6 +78,8 @@ Para nuestra rata, la especie más cercana con datos es tan cercana a *R. rattus
 
 Estos datos son de **baja cobertura**, así que el SFS no se construyó desde un VCF con genotipos llamados, sino con **ANGSD**, que trabaja con las **probabilidades de genotipo** de cada individuo directamente desde los BAM. Por eso los valores tienen decimales: son sumas de probabilidades, no conteos enteros.
 
+Son los mismos individuos y BAM del práctico de ROH: **7 ratas de Santiago (3,0–4,0×) y 7 de Brasil (3,2–4,1×)**, alineadas contra Rrattus_CSIRO_v1. Ayer vimos por qué conviene ANGSD con esta cobertura: al llamar genotipos, el programa asigna heterocigotos que las lecturas no muestran (el 25 % de los genotipos con una sola lectura). ANGSD no decide el genotipo; suma la probabilidad de cada uno.
+
 Esta es la lista de comandos para que puedan replicarlo con sus datos. **NO CORRAN ESTO** (con 7 individuos de genoma completo tarda horas):
 
 ```bash
@@ -180,13 +182,57 @@ cd ~/Day04_fsc/fsc_taller
 cat ../Data/Santiago_SFS_sin_filtros.obs
 ```
 
-**Preguntas:**
+**Preguntas** (piénsenlas antes de abrir la respuesta):
 
-1. **El denominador.** El SFS sin filtros tiene ~70 veces menos sitios monomórficos (`d0_0`). Si la diversidad por sitio es (sitios variables) / (sitios totales), ¿qué le pasa a π? ¿Y al Ne que estimaría fastsimcoal2?
-2. **Las frecuencias intermedias.** En el SFS sin filtros, las clases 2 a 7 tienen más peso que en el corregido. Un sitio que en realidad son **dos copias del genoma** (un parálogo o una duplicación colapsada en la referencia) aparece como heterocigoto en muchos individuos, y su alelo "menor" queda en frecuencias intermedias, hasta n/2. ¿Qué historia demográfica creería fastsimcoal2 si viera ese exceso?
-3. **El extremo derecho.** En el SFS sin filtros desplegado, las clases 12, 13 y 14 vuelven a subir. ¿Qué error produce esa "U"?
-4. ¿Qué filtros de la sección 1.2 corrigen cada problema?
-5. El SFS sin filtros se parece más al neutral esperado. ¿Significa que es mejor?
+**1. El denominador. El SFS sin filtros tiene ~70 veces menos sitios monomórficos (d0_0). Si la diversidad por sitio es (sitios variables) / (sitios totales), ¿qué le pasa a π? ¿Y al Ne que estimaría fastsimcoal2?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+Con menos sitios en el denominador, la misma cantidad de sitios variables da una diversidad por sitio **mucho más alta**. Como π ≈ 4Neμ, y μ es fija, un π inflado se traduce en un **Ne inflado** en proporción. Si casi todo el denominador son sitios monomórficos, tener ~70 veces menos inflaría π y Ne en un orden de magnitud parecido.
+
+La regla: los sitios monomórficos tienen que pasar **los mismos filtros** que los variables. Si no, se mezclan dos denominadores distintos.
+
+</details>
+
+**2. Las frecuencias intermedias. Un sitio que en realidad son dos copias del genoma aparece como heterocigoto en muchos individuos, y su alelo "menor" queda en frecuencias intermedias. ¿Qué historia demográfica creería fastsimcoal2 si viera ese exceso?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+Un exceso de variantes de frecuencia intermedia es la firma de una **contracción** de la población (un cuello de botella reciente pierde primero las variantes raras), o de estructura poblacional. fastsimcoal2 inventaría un cuello de botella que no existió, o lo haría más fuerte de lo que fue.
+
+</details>
+
+**3. El extremo derecho. En el SFS sin filtros desplegado, las clases 12, 13 y 14 vuelven a subir. ¿Qué error produce esa "U"?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+Un error de **orientación**. Para desplegar el SFS se asumió que el alelo de la referencia es el ancestral. Donde la rata de la referencia tenía el alelo nuevo (o donde la referencia tiene un error), todas nuestras ratas aparecen con el alelo "derivado" en casi todas sus copias, y esos sitios caen en las clases altas. Por eso el extremo derecho sube. Plegar el SFS elimina el problema, porque ya no importa cuál alelo es el ancestral.
+
+</details>
+
+**4. ¿Qué filtros de la sección 1.2 corrigen cada problema?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+- **El denominador:** `-minInd` y `-setMinDepth`, que aplican el mismo criterio a sitios variables y monomórficos.
+- **Las frecuencias intermedias (parálogos):** `-sites` (excluye regiones con exceso de heterocigotos), `-setMaxDepth` (excluye regiones con lecturas de más) y `-uniqueOnly`.
+- **La "U" del extremo derecho:** plegar (`-fold 1`), o polarizar con un grupo externo.
+- **Singletons falsos por errores de secuenciación:** `-minQ`, `-minMapQ`, `-baq` y `-C 50`.
+
+</details>
+
+**5. El SFS sin filtros se parece más al neutral esperado. ¿Significa que es mejor?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+No. Parecerse al neutral no es un criterio de calidad. Varios artefactos pueden compensarse: los parálogos suben las frecuencias intermedias, la falta de filtros de calidad cambia los singletons, y el resultado se ve "normal" por casualidad. La calidad de un SFS se juzga por **cómo se construyó**, no por su forma. Si lo eligiéramos por parecerse al neutral, estaríamos eligiendo el resultado antes de analizar los datos.
+
+</details>
 
 > Este es probablemente el paso más importante si van a construir su propio SFS: un SFS con artefactos produce fechas y tamaños poblacionales equivocados **sin dar ningún mensaje de error**.
 
@@ -586,7 +632,17 @@ Deberían ver algo así (sus números serán otros):
 > Santiago_BOT1_reps/rep07/Santiago_BOT1/Santiago_BOT1.bestlhoods -6593697.983
 > ```
 
-La primera línea es la mejor réplica (la verosimilitud menos negativa). **¿Cuánto varían entre sí?** Si hubieran corrido solo una réplica, ¿habrían dado con la mejor?
+La primera línea es la mejor réplica (la verosimilitud menos negativa).
+
+**¿Cuánto varían entre sí? Si hubieran corrido solo una réplica, ¿habrían dado con la mejor?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+En el ejemplo, la mejor y la peor réplica difieren en unas **18.500 unidades de log₁₀L** (−6.575.149 frente a −6.593.698), y solo una de las diez llegó al mejor valor. Con una sola réplica lo más probable es quedarse en un óptimo local, con parámetros distintos. Por eso en un análisis real se corren 50 a 100 réplicas por modelo y se usa la mejor.
+
+</details>
+
 
 Repitan para `MODEL=CONST`, y después para Brasil.
 
@@ -616,11 +672,44 @@ awk -v l=$L_BOT1  'BEGIN{printf "AIC BOT1  = %.1f\n", 2*5 - 2*l*log(10)}'
 
 El modelo con **menor AIC** es el preferido. La diferencia (ΔAIC) indica cuánto: por convención, ΔAIC > 10 es evidencia fuerte a favor del mejor modelo.
 
-**Preguntas:**
-- ¿Qué modelo gana en Santiago? ¿Y en Brasil? ¿Por cuánto?
-- Comparen NBOT y TBOT de la mejor réplica de BOT1 entre Santiago y Brasil. ¿Cuál tuvo el cuello de botella más severo? ¿Cuál más reciente? (Recuerden: los tamaños son copias haploides, y el tiempo en años es TBOT × 0,5.)
-- La rata llegó a Sudamérica hace unos 500 años (~1.000 generaciones). ¿El cuello de botella que encontraron calza con esa fecha? Si es mucho más antiguo, ¿qué evento podría estar capturando el modelo?
-- Santiago y Brasil tienen orígenes distintos. Si los parámetros de las dos poblaciones salen casi iguales, ¿es biología (una historia compartida, anterior a la llegada) o el modelo no tiene información para distinguirlas?
+**Preguntas** (piénsenlas antes de abrir la respuesta):
+
+**1. ¿Qué modelo gana en Santiago? ¿Y en Brasil? ¿Por cuánto?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+**BOT1 gana en las dos.** En la prueba del taller, por un ΔAIC de ~124.000 en Santiago y ~79.000 en Brasil, muy por encima del umbral de 10. Pero lean el recuadro de abajo: esas cifras están infladas por el ligamiento entre sitios, y sirven para ordenar modelos, no para medir cuánto mejor es uno.
+
+</details>
+
+**2. Comparen NBOT y TBOT de la mejor réplica de BOT1 entre Santiago y Brasil. ¿Cuál tuvo el cuello de botella más severo? ¿Cuál más reciente? (Los tamaños son copias haploides, y el tiempo en años es TBOT × 0,5.)**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+Depende de su corrida. Para compararlos: dividan NBOT por 2 para tener individuos diploides, y multipliquen TBOT por 0,5 para tener años. Un cuello es más **severo** cuanto más chico es NBOT y más generaciones dura (la intensidad es aproximadamente la duración dividida por el tamaño). Antes de interpretar la diferencia, miren si las réplicas buenas de cada población coinciden: si los valores saltan mucho entre réplicas con verosimilitud parecida, la diferencia entre poblaciones no es confiable.
+
+</details>
+
+**3. La rata llegó a Sudamérica hace unos 500 años (~1.000 generaciones). ¿El cuello de botella que encontraron calza con esa fecha? Si es mucho más antiguo, ¿qué evento podría estar capturando el modelo?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+No calza: el cuello cae hace miles de años. Lo más probable es que el modelo capture la historia de la **población fuente** (la expansión de la rata con la agricultura y el comercio en Asia y Europa), no la colonización. La sección 4.6 explica por qué y lo pone a prueba.
+
+</details>
+
+**4. Santiago y Brasil tienen orígenes distintos. Si los parámetros de las dos poblaciones salen casi iguales, ¿es biología o el modelo no tiene información para distinguirlas?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+Probablemente las dos cosas a la vez. Con 14 copias, casi todo el árbol genealógico, y por lo tanto el SFS, se formó mucho antes de la llegada a Sudamérica, en una historia que ambas poblaciones **comparten** porque vienen de la misma especie fuente. El SFS de cada población por separado tiene muy poca información sobre los últimos 500 años. Para distinguir sus fundaciones hace falta el SFS **conjunto** de las dos.
+
+</details>
+
 
 > **Cuidado con el AIC.** Los SNPs de un genoma están ligados, así que la verosimilitud es **compuesta**: trata como independientes sitios que no lo son, y eso infla las diferencias. En la prueba de este taller, BOT1 le ganó a CONST por un ΔAIC de ~124.000 en Santiago y ~79.000 en Brasil, muy por encima del umbral convencional de 10. Esas cifras no significan que BOT1 sea "124.000 veces mejor": el AIC sirve para **ordenar** modelos, pero no es una prueba exacta. Para intervalos de confianza se usa **bootstrap por bloques**: remuestrear bloques del genoma, rehacer el SFS y re-estimar los parámetros.
 >
@@ -703,10 +792,35 @@ Rscript ajuste.R Santiago
 Rscript ajuste.R Brasil
 ```
 
-**Preguntas:**
-- ¿Qué clase del SFS ajusta peor cada modelo?
-- Santiago tiene un **exceso fuerte de singletons**. ¿Lo captura el cuello de botella simple, o haría falta un modelo con **expansión** reciente después de la fundación?
-- Si tuvieran que proponer un tercer modelo para Santiago, ¿qué eventos tendría?
+**Preguntas** (piénsenlas antes de abrir la respuesta):
+
+**1. ¿Qué clase del SFS ajusta peor cada modelo?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+Miren la clase 1 (singletons). CONST espera la proporción del neutral en equilibrio (~0,34) y el observado de Santiago está en ~0,55: es donde más falla. BOT1 la acerca, porque una población que creció produce más variantes raras, pero puede pagar el costo en otras clases. Comparen las barras clase por clase.
+
+</details>
+
+**2. Santiago tiene un exceso fuerte de singletons. ¿Lo captura el cuello de botella simple, o haría falta un modelo con expansión reciente después de la fundación?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+El cuello simple lo captura solo en parte, y lo hace poniendo el cambio de tamaño muy atrás en el tiempo. Un modelo con **crecimiento** después de la fundación produce singletons de forma más natural. Pero hay que separar dos fuentes: parte de los singletons, a baja cobertura, son errores de secuenciación. Repetir el ajuste con `--nosingleton` (sin la clase 1) muestra cuánto del resultado depende de ellos.
+
+</details>
+
+**3. Si tuvieran que proponer un tercer modelo para Santiago, ¿qué eventos tendría?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+Uno que separe las dos historias que BOT1 mezcla: (1) un cambio de tamaño **antiguo** en la población fuente, y (2) una **fundación colonial** (hace ~500 años), con un cuello y un crecimiento exponencial hasta hoy. Es BOT1 y BOTCOL en un mismo modelo. Lo ideal es plantearlo con dos poblaciones a la vez, porque la fundación se ve mejor en lo que comparten que en cada una por separado.
+
+</details>
+
 
 ### 4.6 ¿Por qué el cuello cae hace miles de años y no en la colonia?
 
@@ -802,10 +916,37 @@ Dos cuidados al interpretarlo:
 
 > **Entonces, ¿cómo se fecha una invasión?** No con una población a la vez. Lo que deja huella fuerte de una colonización no es la pérdida de diversidad dentro de cada población, sino **lo que las poblaciones comparten y lo que no**. Por eso se usan modelos con dos o más poblaciones a la vez, con el SFS conjunto (`_jointMAFpop1_0.obs`): si dos poblaciones se separaron hace 500 años, comparten casi toda su variación; si se fundaron por separado desde orígenes distintos, cada una tiene variación propia. Con pares se pregunta si dos poblaciones comparten fundador o se fundaron por separado; con tríos, en qué orden se fundaron y si alguna es una mezcla de otras. El **orden relativo** de las fundaciones es lo más robusto; las fechas absolutas siguen dependiendo de μ y del tiempo generacional, y se reportan con intervalos de bootstrap. Un modelo con todas las poblaciones a la vez rara vez es viable: se triangula con pares y tríos.
 
-**Preguntas:**
-- ¿Cuántas unidades de log₁₀L pierde BOTCOL frente a BOT1 en su corrida? ¿Y frente a CONST?
-- Si BOTCOL ajusta casi igual que CONST, ¿qué dice eso sobre la información que tiene el SFS de una población acerca de la colonización?
-- Si quisieran probar si Santiago y Brasil comparten fundador, ¿qué esperarían ver en su SFS conjunto si lo comparten? ¿Y si se fundaron por separado?
+**Preguntas** (piénsenlas antes de abrir la respuesta):
+
+**1. ¿Cuántas unidades de log₁₀L pierde BOTCOL frente a BOT1 en su corrida? ¿Y frente a CONST?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+En la prueba del taller: en Santiago, BOTCOL pierde ~24.400 unidades frente a BOT1 y le gana a CONST por ~2.500. En Brasil pierde ~17.100 frente a BOT1 y queda ~16 unidades **por debajo** de CONST. Sus números serán parecidos en orden de magnitud.
+
+</details>
+
+**2. Si BOTCOL ajusta casi igual que CONST, ¿qué dice eso sobre la información que tiene el SFS de una población acerca de la colonización?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+Que casi no tiene. Forzar un cuello colonial apenas cambia el ajuste respecto de no tener ningún evento: el SFS de 14 copias de una sola población no "ve" lo que pasó hace 500 años. No es que la colonización no haya ocurrido; es que **esta** fuente de datos no la registra. Es una lección general: la ausencia de señal en un método no es evidencia de ausencia del evento.
+
+</details>
+
+**3. Si quisieran probar si Santiago y Brasil comparten fundador, ¿qué esperarían ver en su SFS conjunto si lo comparten? ¿Y si se fundaron por separado?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+**Si comparten fundador** (se separaron hace ~500 años): casi toda la variación sería compartida. En el SFS conjunto, los sitios caerían cerca de la diagonal (frecuencias parecidas en las dos poblaciones), con pocas variantes privadas.
+
+**Si se fundaron por separado**, desde orígenes distintos: más variantes **privadas** de cada población (sitios variables en una y fijos en la otra, en los bordes del SFS conjunto) y frecuencias más distintas entre ellas.
+
+</details>
+
 
 > **Importante para el día 5:** el archivo `Santiago_BOT1/Santiago_BOT1.bestlhoods` lo usaremos mañana para simular datos neutrales y calibrar los umbrales de selección. **No lo borren.** Asegúrense de haber corrido `resumen_fsc.py` (sección 4.3) antes de terminar hoy: es el que crea esa carpeta.
 

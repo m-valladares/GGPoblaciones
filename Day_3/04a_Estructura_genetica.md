@@ -316,6 +316,42 @@ Descarga con VS Code (clic derecho → **Download...**; ver la sección 5 de `00
 - **PCA:** `orestias_pca_results.eigenvec` y `orestias_pca_results.eigenval`.
 - **ADMIXTURE:** `orestias_admix.fam` y las carpetas **completas** `admix_seed1/`, `admix_seed2/` y `admix_seed3/` (clic derecho sobre cada carpeta → **Download...**). Aquí sí se descargan las carpetas: el script las busca dentro de `datos/04_estructura/`.
 
+<details>
+<summary><b>Alternativa sin VS Code: descargar con la terminal (scp o rsync)</b></summary>
+
+Úsala si VS Code no se conecta. Son dos pasos (más detalles en la sección 5 de `00_configuracion_cluster.md`).
+
+**1. En el clúster:** junta en una sola carpeta, `descarga_04`, todo lo que hay que bajar, con la misma organización que tendrá en `Day03_local\datos`:
+
+```bash
+cd ~/Day03/Resultados_Estudiante
+mkdir -p descarga_04/04_estructura
+cp FST_*.weir.fst FST_*.log pixy_resultados/orestias_dxy.txt descarga_04/04_estructura/
+cp orestias_pca_results.eigen* orestias_admix.fam descarga_04/04_estructura/
+cp -r admix_seed1 admix_seed2 admix_seed3 descarga_04/04_estructura/
+ls -R descarga_04
+```
+
+**2. En tu computador** (no en el clúster): abre una terminal **dentro de tu carpeta `Day03_local`** y corre el comando de tu sistema. Cambia las dos `studentXX` por tu usuario y escribe tu contraseña cuando la pida.
+
+*Windows (PowerShell):*
+
+```powershell
+mkdir -Force datos
+scp -P 4603 -r "studentXX@leftraru1.nlhpc.cl:/home/courses/studentXX/Day03/Resultados_Estudiante/descarga_04/*" datos\
+```
+
+*Mac, Linux o WSL:*
+
+```bash
+mkdir -p datos
+rsync -av -e "ssh -p 4603" studentXX@leftraru1.nlhpc.cl:/home/courses/studentXX/Day03/Resultados_Estudiante/descarga_04/ datos/
+```
+
+Al terminar, revisa que los archivos estén en `Day03_local\datos\04_estructura`, con las carpetas `admix_seed1` a `admix_seed3` adentro.
+
+</details>
+
 Luego corre en RStudio: `04b_FST_Orestias.R`, `04c_PCA_Orestias.R` y `04d_Admixture_Orestias.R`.
 
 **¿Qué hace cada script?** Las figuras quedan en `figuras/04_estructura/`.

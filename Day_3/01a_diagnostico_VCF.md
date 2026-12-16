@@ -474,6 +474,41 @@ Descarga **todos los archivos que están dentro de `stats_full/`** a tu computad
 
 4. Descarga también `metadatos_orestias.csv` (está en `Resultados_Estudiante`), pero a la carpeta `Day03_local\datos` (un nivel más arriba, no dentro de `01_diagnostico`). Lo usan todos los scripts de R para saber a qué población pertenece cada pez.
 
+<details>
+<summary><b>Alternativa sin VS Code: descargar con la terminal (scp o rsync)</b></summary>
+
+Úsala si VS Code no se conecta. Son dos pasos (más detalles en la sección 5 de `00_configuracion_cluster.md`).
+
+**1. En el clúster:** junta en una sola carpeta, `descarga_01`, todo lo que hay que bajar, con la misma organización que tendrá en `Day03_local\datos`:
+
+```bash
+cd ~/Day03/Resultados_Estudiante
+mkdir -p descarga_01/01_diagnostico
+cp stats_full/* descarga_01/01_diagnostico/
+cp metadatos_orestias.csv descarga_01/
+ls -R descarga_01
+```
+
+**2. En tu computador** (no en el clúster): abre una terminal **dentro de tu carpeta `Day03_local`** y corre el comando de tu sistema. Cambia las dos `studentXX` por tu usuario y escribe tu contraseña cuando la pida.
+
+*Windows (PowerShell):*
+
+```powershell
+mkdir -Force datos
+scp -P 4603 -r "studentXX@leftraru1.nlhpc.cl:/home/courses/studentXX/Day03/Resultados_Estudiante/descarga_01/*" datos\
+```
+
+*Mac, Linux o WSL:*
+
+```bash
+mkdir -p datos
+rsync -av -e "ssh -p 4603" studentXX@leftraru1.nlhpc.cl:/home/courses/studentXX/Day03/Resultados_Estudiante/descarga_01/ datos/
+```
+
+Al terminar, revisa que los archivos estén en `Day03_local\datos\01_diagnostico`, y `metadatos_orestias.csv` en `Day03_local\datos`.
+
+</details>
+
 Luego, en RStudio:
 
 5. Copia a la raíz de `Day03_local` **dos** scripts: `01b_diagnostico_vcf.R` y `00_config_local.R`. El 01b (y todos los scripts de R del taller) empieza con `source("00_config_local.R")`, que define las rutas, la paleta y las funciones comunes: si falta, R da el error *"no fue posible abrir el archivo '00_config_local.R'"*.

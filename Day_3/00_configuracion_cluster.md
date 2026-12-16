@@ -131,6 +131,23 @@ Varias guías terminan con un paso en RStudio, en tu computador. Para eso hay qu
 
 **Una carpeta completa:** clic derecho sobre la carpeta → **Download...** Se descarga la carpeta con todo su contenido (en tu computador queda como una subcarpeta del destino que elijas).
 
+### Alternativa sin VS Code: descargar con la terminal
+
+Si VS Code no se conecta, puedes descargar desde una terminal **de tu computador** (no del clúster). Cada guía (01a, 03a y 04a) trae los comandos exactos en un bloque plegable llamado *"Alternativa sin VS Code"*. La idea es siempre la misma:
+
+1. **En el clúster**, juntar en una carpeta `descarga_XX` todo lo que hay que bajar, ya ordenado como debe quedar en `Day03_local\datos`.
+2. **En tu computador**, bajar esa carpeta con un solo comando (pide tu contraseña una vez).
+
+**Cómo abrir la terminal en tu carpeta `Day03_local`:**
+- **Windows:** abre la carpeta `Day03_local` en el Explorador de archivos, haz clic derecho en un espacio vacío → **Abrir en Terminal** (o escribe `powershell` en la barra de direcciones y presiona Enter). Usa **`scp`**, que viene instalado en Windows 10 y 11. `rsync` no viene en Windows.
+- **Mac o Linux:** abre la Terminal y entra a la carpeta con `cd` (por ejemplo, `cd ~/Documentos/Day03_local`). Puedes usar **`rsync`** o `scp`.
+
+Detalles que importan:
+- El clúster usa el **puerto 4603**: en `scp` se escribe `-P 4603` (P mayúscula); en `rsync`, `-e "ssh -p 4603"` (p minúscula).
+- Cambia `studentXX` por tu usuario en las dos partes del comando (el usuario y la ruta `/home/courses/studentXX/...`).
+- Si `leftraru1.nlhpc.cl` no responde, usa `leftraru2.nlhpc.cl`.
+- La primera vez te preguntará si confías en el servidor (`Are you sure you want to continue connecting?`): escribe `yes`.
+
 > **¿No ves un archivo que acabas de crear?** El Explorador a veces no se actualiza solo. Pasa el mouse sobre el título de la carpeta (arriba, en el Explorador) y presiona el ícono de **actualizar** (flecha circular).
 
 

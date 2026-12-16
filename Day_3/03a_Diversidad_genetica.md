@@ -310,6 +310,41 @@ Descarga estos archivos con VS Code (clic derecho → **Download...**; ver la se
 
 Y `metadatos_orestias.csv` a `Day03_local/datos/` (si no lo copiaste antes).
 
+<details>
+<summary><b>Alternativa sin VS Code: descargar con la terminal (scp o rsync)</b></summary>
+
+Úsala si VS Code no se conecta. Son dos pasos (más detalles en la sección 5 de `00_configuracion_cluster.md`).
+
+**1. En el clúster:** junta en una sola carpeta, `descarga_03`, todo lo que hay que bajar, con la misma organización que tendrá en `Day03_local\datos`:
+
+```bash
+cd ~/Day03/Resultados_Estudiante
+mkdir -p descarga_03/03_diversidad
+cp het_*.het pixy_resultados/orestias_pi.txt descarga_03/03_diversidad/
+cp metadatos_orestias.csv descarga_03/
+ls -R descarga_03
+```
+
+**2. En tu computador** (no en el clúster): abre una terminal **dentro de tu carpeta `Day03_local`** y corre el comando de tu sistema. Cambia las dos `studentXX` por tu usuario y escribe tu contraseña cuando la pida.
+
+*Windows (PowerShell):*
+
+```powershell
+mkdir -Force datos
+scp -P 4603 -r "studentXX@leftraru1.nlhpc.cl:/home/courses/studentXX/Day03/Resultados_Estudiante/descarga_03/*" datos\
+```
+
+*Mac, Linux o WSL:*
+
+```bash
+mkdir -p datos
+rsync -av -e "ssh -p 4603" studentXX@leftraru1.nlhpc.cl:/home/courses/studentXX/Day03/Resultados_Estudiante/descarga_03/ datos/
+```
+
+Al terminar, revisa que los archivos estén en `Day03_local\datos\03_diversidad`.
+
+</details>
+
 Ahora, en RStudio, corre `03b_Diversidad_Genetica_Orestias.R`. Obtendrás los gráficos de H<sub>o</sub>, F<sub>IS</sub> (por población y global) y π con pixy, más una tabla resumen.
 
 **¿Qué hace el script?** Las figuras quedan en `figuras/03_diversidad/`:

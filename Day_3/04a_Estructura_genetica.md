@@ -1,214 +1,427 @@
-# ESTRUCTURA GENETICA
+# 04. Estructura genética
 
-## 1. $F_{ST}$ por pares de especies (Ascotan versus Carcote y Lauca versus Chungará):
+En esta guía usaremos dos archivos:
 
-El $F_{ST}$ mide qué tanta de la variación genética total se debe a las diferencias entre poblaciones. Un valor de 0 indica que son una sola población panmíctica; un valor de 1 indica que están fijadas para alelos distintos.
+- `Orestias_maf.recode.vcf` (sin LD pruning) para F<sub>ST</sub>.
+- `Orestias_FINAL_PCA.vcf` (con LD pruning) para PCA y ADMIXTURE.
 
-```bash
-# Cálculo para la divergencia antigua (Salares)
+## Hipótesis (antes de calcular)
 
-vcftools --vcf Orestias_only_SNPs.recode.vcf \
---weir-fst-pop Ascotan.txt \
---weir-fst-pop Carcote.txt \
---out FST_Antigua_Ascotan_Carcote
+Las cuatro especies viven en el Altiplano: Ascotán y Carcote en salares, y Lauca y Chungará en el Parque Nacional Lauca. Compararemos dos pares de especies con historias de divergencia distintas:
 
-# Cálculo para la divergencia antigua (Salares)
-vcftools --vcf Orestias_only_SNPs.recode.vcf \
---weir-fst-pop Lauca.txt \
---weir-fst-pop Chungara.txt \
---out FST_Reciente_Lauca_Chungara
+- **Divergencia antigua: Ascotán vs. Carcote (salares).** Sistemas aislados entre sí, posiblemente desde hace mucho tiempo.
+- **Divergencia reciente: Lauca vs. Chungará (Parque Nacional Lauca).** El Lago Chungará se formó cuando el colapso del volcán Parinacota represó el antiguo drenaje; antes de eso, ambos sistemas podrían haber estado conectados.
 
-# EXPLICACIÓN DE LOS PARÁMETROS:
-# --weir-fst-pop: Archivo .txt con la lista de individuos de la población A y B.
-# --out: Genera un archivo .weir.fst con el valor por sitio y un resumen en el log.
-```
-
-### Comparación: Ascotán vs. Carcote (Divergencia Antigua)
-
-**- Weighted $F_{ST}$: 0.673**
-
-**- Interpretación:** Un $F_{ST}$ de 0.67 significa que estas dos poblaciones están operando casi como especies distintas a nivel genómico. Casi no hay intercambio de genes y las frecuencias alélicas están "fijadas" en variantes distintas en cada salar.
-
-**- Conclusión biológica:** El aislamiento en los salares del Altiplano es extremo. A pesar de estar cerca, la barrera (aridez, falta de conexión hídrica) ha sido infranqueable por miles de años.
-
-### Comparación: Lauca vs. Chungará (Divergencia Reciente)
-
-**- Weighted $F_{ST}$: 0.232**
-
-**- Interpretación:** Sigue siendo una diferenciación moderada-alta (típica de poblaciones aisladas), pero es tres veces menor que la de los salares.
-
-**- Conclusión biológica:** Esto refleja que compartieron un ancestro común mucho más recientemente. Es probable que antes de la formación del Lago Chungará (por el colapso del volcán), todo fuera un solo sistema fluyente donde los peces se mezclaban libremente.
-
-### ¿Qué valor mirar? (Mean vs. Weighted)
-El Mean $F_{ST}$ es un promedio simple de todos los sitios.
-El Weighted $F_{ST}$ pondera los sitios según su varianza y es mucho más robusto frente a diferencias en el tamaño de las muestras.
-Siempre reporten el Weighted $F_{ST}$.
+> **Para pensar (escribe tu predicción):** ¿qué par de especies esperas que tenga mayor F<sub>ST</sub>? ¿Cuántos grupos genéticos esperas ver en el PCA y en ADMIXTURE? ______
 
 ---
 
-## 2. Correr el PCA en el Clúster
-Utilizaremos el archivo VCF que ya pasó por el filtro de LD Pruning (poda por desequilibrio de ligamiento) para evitar que regiones altamente ligadas sesguen los componentes principales.
+## 1. F<sub>ST</sub> entre pares de especies
+
+El F<sub>ST</sub> mide qué proporción de la variación genética total se debe a diferencias entre grupos (aquí, entre las dos especies de cada par). Un valor de 0 indica que se comportan como una sola población panmíctica; un valor de 1 indica que están fijadas para alelos distintos.
+
+```bash
+# Divergencia antigua (salares): Ascotán vs. Carcote
+vcftools --vcf Orestias_maf.recode.vcf \
+  --weir-fst-pop Ascotan.txt \
+  --weir-fst-pop Carcote.txt \
+  --out FST_Antigua_Ascotan_Carcote 2>&1 | tee FST_Antigua_Ascotan_Carcote.log
+
+# Divergencia reciente (Parque Nacional Lauca): Lauca vs. Chungará
+vcftools --vcf Orestias_maf.recode.vcf \
+  --weir-fst-pop Lauca.txt \
+  --weir-fst-pop Chungara.txt \
+  --out FST_Reciente_Lauca_Chungara 2>&1 | tee FST_Reciente_Lauca_Chungara.log
+
+# EXPLICACIÓN DE LOS PARÁMETROS:
+# --weir-fst-pop: archivo .txt con la lista de individuos de cada especie (uno por especie).
+# --out: genera PREFIJO.weir.fst, con el FST de cada sitio.
+# 2>&1 | tee PREFIJO.log: muestra en pantalla lo que informa vcftools (incluido el FST global)
+#                         y además lo guarda en el archivo PREFIJO.log.
+```
+
+> **¿Por qué el `| tee`?** Las versiones recientes de VCFtools ya no crean un archivo `.log`: solo muestran el resumen en pantalla. El F<sub>ST</sub> global sale en ese resumen, así que lo guardamos en un archivo para poder leerlo después desde R. `2>&1` junta los dos canales de salida de un programa (la salida normal y los mensajes) y `tee` los muestra en pantalla y a la vez los escribe en un archivo.
+
+El F<sub>ST</sub> global aparece al final del archivo `.log`:
+
+```bash
+grep "Fst estimate" FST_Antigua_Ascotan_Carcote.log FST_Reciente_Lauca_Chungara.log
+```
+
+**Anota tus resultados:**
+
+| Comparación | Mean F<sub>ST</sub> | Weighted F<sub>ST</sub> |
+|-------------|------|------|
+| Divergencia antigua: Ascotán vs. Carcote | | |
+| Divergencia reciente: Lauca vs. Chungará | | |
+
+### ¿Qué valor mirar? (Mean vs. Weighted)
+
+El estimador de Weir y Cockerham (1984) calcula, en cada sitio, un F<sub>ST</sub> como un cociente: la varianza de las frecuencias alélicas **entre** las dos especies (*a*) dividida por la varianza **total** del sitio (*a* + *b* + *c*, donde *b* y *c* son la varianza entre individuos y dentro de individuos de cada especie). VCFtools entrega dos resúmenes de esos valores:
+
+- El **mean F<sub>ST</sub>** es el **promedio simple** de los F<sub>ST</sub> de cada sitio: todos los sitios pesan lo mismo.
+- El **weighted F<sub>ST</sub>** **no** es un promedio de los F<sub>ST</sub> de cada sitio: suma por separado los numeradores y los denominadores de todos los sitios y luego divide, Σ*a* / Σ(*a* + *b* + *c*). Es el mismo principio que usamos con π en pixy. **Es el valor que se reporta habitualmente**, y el que llamamos "F<sub>ST</sub> global" en esta guía.
+
+**¿Por qué los sitios poco variables dan estimaciones ruidosas?** En un sitio donde el alelo raro aparece en muy pocas copias (por ejemplo, 2 de las 60 copias del par), la varianza total es muy pequeña, así que el F<sub>ST</sub> de ese sitio es un cociente entre dos números muy pequeños. Basta que una sola copia del alelo raro caiga en una especie o en la otra para que el F<sub>ST</sub> del sitio salte de un valor negativo a 0,5 o más. Con solo 15 peces por especie, en estos sitios el azar del muestreo pesa más que la diferenciación real. En el mean F<sub>ST</sub> esos valores erráticos pesan lo mismo que los de un sitio con frecuencias intermedias, que está estimado con mucha más precisión. En el weighted F<sub>ST</sub>, en cambio, cada sitio aporta en proporción a su varianza: los sitios poco variables aportan poco al numerador y al denominador, y casi no mueven el resultado.
+
+> **Recuerda:** el F<sub>ST</sub> global que reportamos (weighted) no es el promedio de los F<sub>ST</sub> por sitio. El promedio simple es el mean F<sub>ST</sub>. Compara los dos valores en tu tabla.
+
+> **Para pensar:** ¿cuántas veces mayor es el F<sub>ST</sub> del par antiguo que el del par reciente? ¿Es coherente con el tiempo que lleva aislado cada par?
+
+<details>
+<summary><b>Respuesta</b></summary>
+
+- En la prueba del taller, con el weighted, el F<sub>ST</sub> del par antiguo fue **unas 3 veces** el del par reciente. En los dos pares, el mean salió más bajo que el weighted.
+- **Es coherente en la dirección:** el par que lleva más tiempo aislado está más diferenciado. Pero esa razón **no** dice que el par antiguo se separó 3 veces antes, por dos motivos:
+  1. F<sub>ST</sub> no crece en línea recta con el tiempo: tiene un techo en 1 y se va "saturando". A medida que más sitios se fijan para alelos distintos, cada generación adicional de aislamiento suma cada vez menos.
+  2. F<sub>ST</sub> es relativo: depende de la diversidad **dentro** de cada especie. Carcote tiene la diversidad más baja de las cuatro (guía 03), y eso por sí solo sube el F<sub>ST</sub> del par antiguo.
+- Por eso, para comparar tiempos de separación conviene una medida absoluta, como d<sub>XY</sub> y d<sub>A</sub> (sección 1b).
+
+</details>
+
+## 1b. Divergencia absoluta (d<sub>XY</sub>) entre pares de especies
+
+### ¿Por qué no basta con F<sub>ST</sub>?
+
+F<sub>ST</sub> es una medida **relativa**: compara la diversidad *entre* especies con la diversidad *total*. Por eso depende de cuánta diversidad hay **dentro** de cada especie. Si una especie pasó por un cuello de botella y perdió diversidad, su F<sub>ST</sub> con otra especie sube, aunque se hayan separado hace poco.
+
+d<sub>XY</sub> es una medida **absoluta**: el número promedio de diferencias por sitio entre una secuencia de la especie X y una de la especie Y. No depende de la diversidad interna, así que refleja mejor **el tiempo desde que las especies se separaron**. Las diferencias se acumulan con el tiempo, más la diversidad que ya había en la población ancestral.
+
+| | F<sub>ST</sub> | d<sub>XY</sub> |
+|---|---|---|
+| Tipo de medida | Relativa (proporción, de 0 a 1) | Absoluta (diferencias por sitio) |
+| Depende de la diversidad dentro de cada especie | Sí | No |
+| Sube con el tiempo de divergencia | Sí, pero también con cuellos de botella | Sí |
+| Necesita sitios invariantes | No | **Sí**, igual que π |
+
+Para la pregunta de esta guía (divergencia antigua vs. reciente) se espera que el par antiguo (Ascotán–Carcote) tenga **mayor d<sub>XY</sub>**. Si tuviera un F<sub>ST</sub> mucho mayor pero un d<sub>XY</sub> parecido al del par reciente, la diferencia en F<sub>ST</sub> vendría más de una baja diversidad en los salares que de un tiempo de separación mayor.
+
+### Divergencia neta (d<sub>A</sub>)
+
+d<sub>XY</sub> tiene dos componentes. Cuando dos especies se separan, sus secuencias ya diferían porque la población ancestral tenía diversidad. Después de la separación, cada linaje acumula mutaciones propias. Así:
+
+**d<sub>XY</sub> = diversidad que ya había en la población ancestral + diferencias acumuladas desde la separación**
+
+El primer componente no tiene que ver con el tiempo de separación: un par de especies recién separadas ya tiene un d<sub>XY</sub> igual a la diversidad de su ancestro. La **divergencia neta** de Nei (d<sub>A</sub>) intenta quitar ese componente. Como no conocemos la diversidad del ancestro, la aproximamos por la diversidad actual de las dos especies (su π promedio):
+
+$$d_A = d_{XY} - \frac{\pi_X + \pi_Y}{2}$$
+
+**¿Cómo se interpreta?**
+- d<sub>A</sub> estima las diferencias por sitio que se acumularon **después** de la separación. Bajo un modelo simple (sin flujo génico y con tamaños poblacionales constantes), d<sub>A</sub> ≈ 2μ*t*, donde μ es la tasa de mutación por sitio y generación y *t* el número de generaciones desde la separación. Por eso d<sub>A</sub> es la medida más directamente relacionada con el **tiempo de divergencia**.
+- d<sub>A</sub> cercano a 0: casi toda la diferencia entre las especies es polimorfismo heredado del ancestro (separación muy reciente o con flujo génico).
+- Comparar d<sub>A</sub> con d<sub>XY</sub> indica qué fracción de la divergencia es nueva y qué fracción es heredada.
+
+**Cuidados:**
+- Supone que la diversidad actual de cada especie se parece a la del ancestro. Si una especie pasó por un cuello de botella, su π es bajo y d<sub>A</sub> queda **sobrestimado**.
+- El flujo génico después de la separación reduce d<sub>XY</sub> y, por lo tanto, d<sub>A</sub>.
+- Para convertir d<sub>A</sub> en años hacen falta la tasa de mutación y el tiempo generacional, que en *Orestias* no se conocen con precisión. En el taller lo usamos solo para **comparar** los dos pares.
+
+> **Para pensar (escribe tu predicción):** ¿qué par de especies tendrá mayor d<sub>XY</sub>? ¿Esperas que la razón entre los d<sub>XY</sub> de ambos pares sea igual a la razón entre sus F<sub>ST</sub>? ______
+
+### Calcular d<sub>XY</sub> con pixy
+
+En la guía 03 ya copiaste el resultado de pixy para d<sub>XY</sub> (`pixy_resultados/orestias_dxy.txt`): el equipo docente lo calculó junto con π, con `--stats pi dxy`, sobre el mismo VCF con todos los sitios y el mismo archivo de poblaciones. Revisa que esté:
+
+```bash
+ls -lh pixy_resultados/orestias_dxy.txt
+head -3 pixy_resultados/orestias_dxy.txt
+```
+
+pixy calcula d<sub>XY</sub> para **todos** los pares de especies del archivo de poblaciones. En R nos quedaremos solo con los dos pares que nos interesan (Ascotán–Carcote y Lauca–Chungará).
+
+El resultado es `pixy_resultados/orestias_dxy.txt`. Tiene las mismas columnas que el archivo de π, pero con dos especies (`pop1`, `pop2`) en vez de una, y `avg_dxy` en vez de `avg_pi`. Igual que con π, el d<sub>XY</sub> de cada par se calcula **sumando** numeradores y denominadores de todas las ventanas:
+
+$$d_{XY} = \frac{\sum \text{diferencias}}{\sum \text{comparaciones}}$$
+
+donde *diferencias* es la columna `count_diffs` y *comparaciones*, la columna `count_comparisons` del archivo de pixy.
+
+Para mirar rápido los valores de tus dos pares en la terminal:
+
+```bash
+awk -F'\t' 'NR>1 && (($1=="Ascotan" && $2=="Carcote") || ($1=="Carcote" && $2=="Ascotan") ||
+            ($1=="Lauca" && $2=="Chungara") || ($1=="Chungara" && $2=="Lauca")) {
+              k = ($1 < $2) ? $1"-"$2 : $2"-"$1; d[k]+=$8; c[k]+=$9 }
+            END { for (k in d) printf "%s\tdXY = %.5f\n", k, d[k]/c[k] }' pixy_resultados/orestias_dxy.txt
+```
+
+**Anota tus resultados:**
+
+| Par de especies | F<sub>ST</sub> ponderado | d<sub>XY</sub> |
+|---|---|---|
+| Divergencia antigua: Ascotán vs. Carcote | | |
+| Divergencia reciente: Lauca vs. Chungará | | |
+
+<details>
+<summary><b>Respuesta (predicción sobre d<sub>XY</sub>)</b></summary>
+
+- El par antiguo tiene mayor d<sub>XY</sub>, igual que mayor F<sub>ST</sub>: las dos medidas ordenan igual.
+- Pero las razones **no** son iguales: en la prueba del taller, el par antiguo fue unas 3 veces más diferenciado según F<sub>ST</sub>, pero solo unas 2 veces más divergente según d<sub>XY</sub>.
+- ¿Por qué? d<sub>XY</sub> incluye la diversidad que ya tenía el ancestro, que es parecida en los dos pares. Esa "base" común achica la razón. F<sub>ST</sub>, en cambio, sube cuando la diversidad interna baja, como en Carcote.
+- Cuando descontamos la diversidad ancestral con d<sub>A</sub>, la razón sube mucho más (ver la respuesta del punto 4 de la discusión integrada).
+
+</details>
+
+---
+
+## 2. PCA en el clúster
+
+Usamos el VCF con LD pruning para evitar que regiones altamente ligadas sesguen los componentes principales.
 
 ```bash
 ml intel/2022.00
 ml PLINK/2.00-linux-avx2
 
 plink2 --vcf Orestias_FINAL_PCA.vcf \
---double-id --allow-extra-chr \
---pca 10 \
---out orestias_pca_results
+  --double-id --allow-extra-chr \
+  --pca 59 \
+  --out orestias_pca_results
 
-# --double-id: Copia el nombre de la muestra como ID de familia y de individuo.
-# --allow-extra-chr: Permite procesar scaffolds (necesario en organismos no modelo).
-# --pca 10: Calcula los primeros 10 componentes principales.
+# --double-id: usa el nombre de la muestra como ID de familia y de individuo.
+# --allow-extra-chr: permite procesar scaffolds (necesario en organismos no modelo).
+# --pca 59: calcula todos los componentes principales posibles (con 60 peces hay
+#           como máximo 59), para obtener el % real de la varianza de cada PC.
 ```
 
-Al terminar, verás dos archivos clave en tu carpeta:
+Al terminar, verás dos archivos clave:
 
-`orestias_pca_results.eigenvec`: Es la tabla de coordenadas.
+- `orestias_pca_results.eigenvec`: la tabla de coordenadas de cada individuo en cada PC.
+- `orestias_pca_results.eigenval`: los autovalores de los 59 PCs calculados.
 
-`orestias_pca_results.eigenval`: Son los autovalores que nos dirán cuánta varianza explica cada PC.
+> **Ojo con el % de varianza.** El autovalor de cada PC mide cuánta de la varianza genética total recoge ese eje, y la varianza total es la **suma de todos los autovalores**. Con 60 peces hay como máximo 59 PCs. Si solo pidieras los primeros 10 (`--pca 10`, lo más común en los tutoriales), PLINK entregaría solo 10 autovalores, y al dividir cada uno por la suma de esos 10 obtendrías el porcentaje **entre los 10 primeros PCs**, que es mayor que el porcentaje real, porque deja fuera la varianza de los otros 49 PCs. Por eso pedimos los 59: con tan pocos individuos tarda lo mismo, y el script de R calcula el % de la varianza total.
+>
+> En estudios con miles de individuos no se pueden calcular todos los PCs. Ahí se reporta el % entre los PCs calculados (aclarándolo) o se calcula la varianza total por otra vía.
 
 ---
 
-# 3. ADMIXTURE
+## 3. ADMIXTURE
 
-3. 1. Antes de correr ADMIXTURE, necesitamos transformar los archivos VCF al formato binario de PLINK (`.bed`, `.bim`, `.fam`), que es lo que ADMIXTURE sabe leer.
+### 3.1. Convertir el VCF a formato binario de PLINK
+
+ADMIXTURE lee archivos binarios de PLINK (`.bed`, `.bim`, `.fam`):
 
 ```bash
-plink2 --vcf Orestias_FINAL_PCA.vcf \
-      --max-alleles 2 \
-      --make-bed \
-      --out orestias_admix \
-      --allow-extra-chr
+# Si abriste una sesión nueva desde el PCA, vuelve a cargar PLINK 2
+# (los módulos se pierden al cerrar la sesión)
+ml intel/2022.00
+ml PLINK/2.00-linux-avx2
 
+plink2 --vcf Orestias_FINAL_PCA.vcf \
+  --double-id --allow-extra-chr \
+  --max-alleles 2 \
+  --make-bed \
+  --out orestias_admix
 ```
 
-- `--vcf Orestias_FINAL_PCA.vcf`: Indica el archivo de entrada. En este caso, es el VCF que ya pasó por los filtros de calidad y el pruning (poda) por desequilibrio de ligamiento.
+- `--vcf Orestias_FINAL_PCA.vcf`: el VCF que ya pasó por los filtros de calidad y el LD pruning.
+- `--max-alleles 2`: filtro de seguridad; ADMIXTURE solo entiende variantes de dos alelos (ya los filtramos en el paso 0, pero no está de más).
+- `--make-bed`: crea tres archivos inseparables:
+    - `.bed`: los genotipos comprimidos (no legibles por humanos).
+    - `.bim`: información de los SNPs (scaffold, posición y alelos).
+    - `.fam`: información de los individuos.
+- `--out orestias_admix`: prefijo de los archivos de salida.
+- `--allow-extra-chr`: PLINK por defecto espera cromosomas humanos (1–22, X, Y). Como el genoma de referencia está en scaffolds con nombres como `Scaffold_123`, este parámetro le dice que acepte otros nombres.
 
-- `--max-alleles 2`: Este es el "filtro de seguridad". Fuerza a PLINK a ignorar cualquier sitio que tenga 3 o más alelos. Como ADMIXTURE solo entiende variaciones entre dos estados (ej. A o T), este parámetro evita el error de "multiallelic variants" que vimos antes.
+### 3.2. Truco para los nombres de los scaffolds
 
-- `--make-bed`: Es la instrucción para crear el formato binario. Genera tres archivos inseparables:
+ADMIXTURE es muy rígido con los nombres de los cromosomas: solo acepta números enteros. Al ver nombres como `Scaffold_1`, se detiene con el mensaje `Invalid chromosome code! Use integers`.
 
-    - `.bed`: Los genotipos comprimidos (no legibles por humanos).
-
-    - `.bim`: Información de los SNPs (posiciones y alelos).
-
-    - `.fam`: Información de los individuos y familias.
-
-- `--out orestias_admix`: Define el prefijo de los archivos de salida. Todos los archivos resultantes empezarán con este nombre (ej. orestias_admix.bed).
-
-- `--allow-extra-chr`: Es vital para organismos no modelo. PLINK por defecto espera cromosomas humanos (1-22, X, Y). Como el genoma de referencia está en scaffolds con nombres como "Scaffold_123", este parámetro le dice al programa: "Acepta nombres de cromosomas que no sean los estándar".
-
-3. 2. Hack para los nombres de Scaffolds
-Como ADMIXTURE no acepta nombres de cromosomas con texto (solo números), renombraremos todos los scaffolds a "0" de forma temporal.
-
-A diferencia de PLINK2, ADMIXTURE es muy rígido con los nombres de los cromosomas. Aunque le pusimos `--allow-extra-chr` en PLINK, ADMIXTURE solo acepta números enteros (1, 2, 3...). Al ver nombres como `"Scaffold_1"`, se bloquea y lanza el mensaje: `Invalid chromosome code! Use integers`.
-
-Para solucionar esto sin perder la información de los scaffolds, vamos a engañar un poco al programa cambiando temporalmente los nombres de los scaffolds por números en el archivo `.bim`.
-
-Ejecuten el siguiente comando en la terminal antes de correr el bucle de ADMIXTURE. Lo que haremos será reemplazar la primera columna del archivo `.bim` (donde están los nombres de los scaffolds) por un "0", lo cual ADMIXTURE acepta sin problemas:
+La solución es reemplazar temporalmente la primera columna del `.bim` (el nombre del scaffold) por un `0`:
 
 ```bash
-# 1. Crear una copia de seguridad del archivo original por si acaso
+# 1. Copia de seguridad del archivo original
 cp orestias_admix.bim orestias_admix.bim.bak
 
 # 2. Cambiar los nombres de los scaffolds por '0' en el archivo .bim
-awk '{$1=0;print $0}' orestias_admix.bim.bak > orestias_admix.bim
-
-# Nota: No te preocupes por ponerles "0" a todos; ADMIXTURE usará las posiciones de los SNPs para diferenciarlos. Como ya hicimos el pruning, esto no afectará el resultado de la ancestría.
+awk 'BEGIN{OFS="\t"} {$1=0; print}' orestias_admix.bim.bak > orestias_admix.bim
 ```
 
-3. 3. Ejecución del análisis (Bucle de K=2 a K=5).
-Correremos múltiples valores de $K$ para encontrar el modelo que mejor explique la estructura de las Orestias.
+ADMIXTURE no usa la posición física de los SNPs para estimar ancestría, y como ya hicimos el LD pruning, esto no afecta el resultado.
+
+### 3.3. Ejecutar ADMIXTURE para K = 2 a 5, con 3 semillas
+
+ADMIXTURE parte de valores iniciales aleatorios y puede quedar atrapado en un óptimo local. Por eso **lo corremos varias veces con semillas distintas** (`-s`) y comparamos: si las tres réplicas dan el mismo CV error y la misma log-verosimilitud, el resultado es estable.
+
+Cada semilla se corre en su propia carpeta, porque ADMIXTURE escribe los resultados en el directorio actual y si no los separamos se sobrescriben.
 
 ```bash
-# 1. Cargar el módulo
 ml ADMIXTURE/1.3.0-x86_64
-```
 
-```bash
-# 2. Bucle para procesar de K=2 a K=5
-for K in 2 3 4 5; do 
-  admixture --cv orestias_admix.bed $K -j4 | tee log${K}.out; 
+for SEED in 1 2 3; do
+  mkdir -p admix_seed${SEED}
+  cd admix_seed${SEED}
+  for K in 2 3 4 5; do
+    admixture -s ${SEED} --cv ../orestias_admix.bed ${K} -j2 | tee log_K${K}.out
+  done
+  cd ..
 done
 ```
 
-3. 4. Interpretación de Resultados: ¿Cuál es el K óptimo?
-El siguiente paso es fundamental: **verificar cuál es el K con menor error**.
-La siguiente línea nos permite comparar los errores:
+- `for SEED in 1 2 3` y `for K in 2 3 4 5`: dos ciclos anidados. Para cada semilla corre ADMIXTURE con K = 2, 3, 4 y 5: 12 corridas en total.
+- `mkdir -p admix_seed${SEED}` y `cd admix_seed${SEED}`: crea una carpeta para cada semilla y entra en ella; `cd ..` vuelve a la carpeta anterior al terminar.
+- `-s ${SEED}`: la **semilla** del generador de números aleatorios, que define los valores iniciales de la búsqueda. Con la misma semilla, el resultado se puede repetir exactamente.
+- `--cv`: activa la **validación cruzada**. Por defecto es de 5 grupos: oculta un quinto de los genotipos, los predice con el resto y repite cinco veces. El resultado es el *CV error* que usamos para elegir K (`--cv=10` usaría 10 grupos).
+- `../orestias_admix.bed`: el archivo de genotipos de la sección 3.1 (`..` porque estamos dentro de la carpeta de la semilla). ADMIXTURE busca solo el `.bim` y el `.fam` con el mismo prefijo.
+- `${K}`: el número de poblaciones ancestrales que se le pide al modelo. Va siempre después del archivo de entrada.
+- `-j2`: usa 2 núcleos (los que pedimos con `srun`).
+- `| tee log_K${K}.out`: muestra el avance en pantalla y lo guarda en un archivo, para leer después el CV error y la log-verosimilitud.
+
+Cada corrida deja dos archivos de resultados: `orestias_admix.K.Q`, con la proporción de ancestría de cada pez en cada uno de los K componentes (una fila por pez), y `orestias_admix.K.P`, con las frecuencias alélicas estimadas de cada componente.
+
+### 3.4. ¿Cuál es el K óptimo?
 
 ```bash
-grep "CV" log*.out
+grep "CV error" admix_seed*/log_K*.out
+grep "^Loglikelihood" admix_seed*/log_K*.out
 ```
 
-**Resultado:**
+**Anota tus resultados (las tres semillas):**
+
+| K | CV error semilla 1 | CV error semilla 2 | CV error semilla 3 |
+|---|---|---|---|
+| 2 | | | |
+| 3 | | | |
+| 4 | | | |
+| 5 | | | |
+
+> **Mira las tres semillas, no solo una.** Si una semilla quedó atrapada en un óptimo local, su CV error sale más alto y su log-verosimilitud más baja (más negativa) que las de las otras. Para cada *K*, quédate con la semilla de **mayor log-verosimilitud**.
+
+Para determinar el número de poblaciones ancestrales (*K*) usamos la **validación cruzada** (*cross-validation*) de ADMIXTURE: el programa oculta una parte de los genotipos, intenta predecirlos con el resto y mide el error. El *K* con **menor CV error** es el que mejor predice los datos sin sobreajustarlos.
+
+**¿Por qué no usamos el ΔK de Evanno?**
+El método de Evanno se basa en la tasa de cambio de la verosimilitud ln P(D) entre valores sucesivos de *K*, calculada por STRUCTURE mediante MCMC. ADMIXTURE usa máxima verosimilitud con un algoritmo de optimización rápida, y para elegir *K* su método propio es la validación cruzada.
+
+> **Para pensar:**
+> - ¿El CV error tiene un mínimo claro, o hay varios *K* con valores parecidos?
+> - El *K* con menor error no es "la verdad": es el modelo que mejor predice los datos. ¿Qué información adicional te ayuda a decidir (PCA, F<sub>ST</sub>, geografía)?
+> - ¿Qué agrupa ADMIXTURE con *K* = 2 y *K* = 3? Mirar varios *K* a la vez muestra la estructura **jerárquica** de los datos.
+
+<details>
+<summary><b>Resultados de la prueba del taller</b></summary>
+
+- Con K = 2 y K = 3 las tres semillas llegaron prácticamente a la misma solución: el resultado es estable.
+- Con **K = 4, una de las semillas quedó atrapada en un óptimo local**: su log-verosimilitud fue mucho más baja que la de las otras dos, y su CV error, más alto que el de K = 3. **Si solo hubiéramos mirado esa semilla, habríamos elegido K = 3.** Las otras dos semillas coincidieron y dieron el menor CV error de todos.
+- Con K = 5 el CV error subió otra vez y las semillas difirieron un poco entre sí: el modelo empieza a sobreajustar.
+- **K óptimo = 4**, usando una de las semillas de mayor log-verosimilitud. K = 3 quedó cerca: el mínimo no es muy marcado, y por eso conviene apoyarse en el PCA (tres PCs informativos → cuatro grupos) y en la biología (cuatro especies).
+
+</details>
+
+---
+
+## Descargar los resultados
+
+Descarga con VS Code (clic derecho → **Download...**; ver la sección 5 de `00_configuracion_cluster.md`) a la carpeta `Day03_local\datos\04_estructura` de tu computador:
+
+- **F<sub>ST</sub>:** `FST_Antigua_Ascotan_Carcote.weir.fst`, `FST_Antigua_Ascotan_Carcote.log`, `FST_Reciente_Lauca_Chungara.weir.fst` y `FST_Reciente_Lauca_Chungara.log`.
+- **d<sub>XY</sub>:** `orestias_dxy.txt`, dentro de `pixy_resultados/` (descarga el archivo, no la carpeta). El script también usa el π de cada especie (`orestias_pi.txt`), que ya descargaste a `datos/03_diversidad/` en la guía 03.
+- **PCA:** `orestias_pca_results.eigenvec` y `orestias_pca_results.eigenval`.
+- **ADMIXTURE:** `orestias_admix.fam` y las carpetas **completas** `admix_seed1/`, `admix_seed2/` y `admix_seed3/` (clic derecho sobre cada carpeta → **Download...**). Aquí sí se descargan las carpetas: el script las busca dentro de `datos/04_estructura/`.
+
+<details>
+<summary><b>Alternativa sin VS Code: descargar con la terminal (scp o rsync)</b></summary>
+
+Úsala si VS Code no se conecta. Son dos pasos (más detalles en la sección 5 de `00_configuracion_cluster.md`).
+
+**1. En el clúster:** junta en una sola carpeta, `descarga_04`, todo lo que hay que bajar, con la misma organización que tendrá en `Day03_local\datos`:
 
 ```bash
-log2.out:CV error (K=2): 0.43135
-log3.out:CV error (K=3): 0.40059
-log4.out:CV error (K=4): 0.29087
-log5.out:CV error (K=5): 0.30351
+cd ~/Day03/Resultados_Estudiante
+mkdir -p descarga_04/04_estructura
+cp FST_*.weir.fst FST_*.log pixy_resultados/orestias_dxy.txt descarga_04/04_estructura/
+cp orestias_pca_results.eigen* orestias_admix.fam descarga_04/04_estructura/
+cp -r admix_seed1 admix_seed2 admix_seed3 descarga_04/04_estructura/
+ls -R descarga_04
 ```
 
-Para determinar el número óptimo de poblaciones ancestrales ($K$), utilizamos el procedimiento de **Validación Cruzada (Cross-Validation)** implementado en ADMIXTURE. A diferencia del método de Evanno usado en STRUCTURE, el CV Error identifica el modelo con mayor poder predictivo. En nuestro análisis, el valor mínimo se alcanzó en K=4, indicando que esta es la estructura más probable para las poblaciones de Orestias.
+**2. En tu computador** (no en el clúster): abre una terminal **dentro de tu carpeta `Day03_local`** y corre el comando de tu sistema. Cambia las dos `studentXX` por tu usuario y escribe tu contraseña cuando la pida.
 
-**Interpretación de los resultados (CV Error)**
+*Windows (PowerShell):*
 
-- El **Cross-Validation (CV) error** nos indica qué valor de $K$ (número de poblaciones ancestrales) explica mejor los datos genómicos.
+```powershell
+mkdir -Force datos
+scp -P 4603 -r "studentXX@leftraru1.nlhpc.cl:/home/courses/studentXX/Day03/Resultados_Estudiante/descarga_04/*" datos\
+```
 
-- **K=2 (0.431)** y **K=3 (0.400)**: Tienen errores altos. Seguramente aquí solo vemos la separación más gruesa (Salares vs. Altiplano).
+*Mac, Linux o WSL:*
 
-- **K=4 (0.290)**: ¡Es el ganador! Aquí el error cae drásticamente. Esto significa que el modelo de 4 poblaciones es el que mejor representa la realidad biológica de tus Orestias.
+```bash
+mkdir -p datos
+rsync -av -e "ssh -p 4603" studentXX@leftraru1.nlhpc.cl:/home/courses/studentXX/Day03/Resultados_Estudiante/descarga_04/ datos/
+```
 
-- **K=5 (0.303)**: El error vuelve a subir. Esto indica que intentar forzar una quinta población empieza a introducir "ruido" o sobreajuste (overfitting).
+Al terminar, revisa que los archivos estén en `Day03_local\datos\04_estructura`, con las carpetas `admix_seed1` a `admix_seed3` adentro.
 
-**¿Por qué no usamos el Delta K de Evanno en ADMIXTURE?**
-El método de Evanno ($\Delta K$) se basa en la segunda derivada de la función de verosimilitud ($\ln P(D)$). STRUCTURE calcula esta verosimilitud mediante un método llamado MCMC (Cadenas de Markov Monte Carlo), que es muy lento pero genera los datos necesarios para esa estadística.
-ADMIXTURE utiliza un método diferente (Máxima Verosimilitud por algoritmos de optimización rápida). Por diseño, ADMIXTURE no genera el valor de "lnP(D)" que Evanno requiere.
+</details>
 
-**El sustituto: Cross-Validation (CV) Error**
-En lugar del Delta K, ADMIXTURE utiliza la Validación Cruzada (CV). Es un método estadístico más robusto y moderno:
-El programa oculta una parte de los datos (genotipos) y trata de predecirlos usando el resto.
-El valor de $K$ que tenga el menor error es el que mejor predice los datos sin "sobre-ajustarlos".
+Luego corre en RStudio: `04b_FST_Orestias.R`, `04c_PCA_Orestias.R` y `04d_Admixture_Orestias.R`.
 
-**¿Qué significa esto?**
-Con K=4, es muy probable que los datos estén mostrando estas cuatro unidades genéticas claras:
-- Ascotán
-- Carcote
-- Lauca
-- Chungará
+**¿Qué hace cada script?** Las figuras quedan en `figuras/04_estructura/`.
+
+`04b_FST_Orestias.R`: diferenciación y divergencia entre los dos pares de especies.
+
+| Sección | Qué calcula o grafica | Figura o archivo |
+|---|---|---|
+| 2. F<sub>ST</sub> global | Lee el F<sub>ST</sub> ponderado de cada par desde los `.log` | (consola) |
+| 3. Densidad | Distribución del F<sub>ST</sub> por SNP de ambos pares, con su F<sub>ST</sub> global | `FST_Densidad_Orestias.png` |
+| 4. Paisaje genómico | F<sub>ST</sub> de cada SNP a lo largo de los 50 scaffolds con más SNPs | `FST_por_sitio.png` |
+| 5. Sitios extremos | Cuántos SNPs tienen F<sub>ST</sub> = 1 (diferencias fijas) y la lista del 1% más alto | `FST_top1pct_sitios.csv` |
+| 6. d<sub>XY</sub> y d<sub>A</sub> | d<sub>XY</sub> de cada par (de pixy), d<sub>A</sub> = d<sub>XY</sub> − (π<sub>1</sub>+π<sub>2</sub>)/2, y las razones antiguo/reciente | `Divergencia_FST_dXY_dA.csv`, `Divergencia_FST_dXY_dA.png` |
+| | d<sub>XY</sub> en ventanas de 100 kb | `dXY_ventanas.png` |
+
+`04c_PCA_Orestias.R`: PCA a partir de los archivos de PLINK (`.eigenvec`, `.eigenval`).
+
+| Sección | Qué calcula o grafica | Figura |
+|---|---|---|
+| 2. Varianza | Autovalor de los primeros 10 PCs y % de la varianza total de cada PC | `PCA_autovalores.png` |
+| 3. PC1 vs PC2 | Cada pez es un punto, coloreado por población | `PCA_Orestias_PC1_PC2.png` |
+| 4. PC2 vs PC3 | Estructura más fina, que no se ve en los dos primeros ejes | `PCA_Orestias_PC2_PC3.png` |
+
+`04d_Admixture_Orestias.R`: resultados de ADMIXTURE para K = 2 a 5 y las tres semillas.
+
+| Sección | Qué calcula o grafica | Figura |
+|---|---|---|
+| 1. CV error | CV error de cada corrida (un punto por semilla) y su promedio por K | `CV_Error_Admixture.png` |
+| 2. Elegir K | El K con menor CV error y, para cada K, la semilla con mayor log-verosimilitud | (consola) |
+| 4. Barplot del K elegido | Proporción de ancestría de cada pez (una barra por pez) | `Orestias_Admixture_K4.png` (según el K elegido) |
+| 5. Todos los K | Los barplots de K = 2 a 5 juntos, para ver la estructura jerárquica | `Orestias_Admixture_todos_K.png` |
+
+Cada script termina con preguntas para responder mirando sus gráficos.
+
+---
+
+## Discusión integrada (después de correr los scripts)
+
+Al combinar los tres análisis podemos inferir parte de la historia evolutiva de estas poblaciones.
+
+**1. Coherencia entre PCA y ADMIXTURE.**
+¿Qué poblaciones separa el PC1? ¿Coincide con los grupos de ADMIXTURE al *K* óptimo? Si una población aparece en ADMIXTURE como un bloque de un solo color (sin barras de mezcla), y en el PCA forma un grupo compacto y alejado, ambos análisis apuntan a ausencia de flujo génico reciente.
+
+**2. La relación Lauca–Chungará.**
+Compara su F<sub>ST</sub> con el de los salares. Si es bastante menor, debería verse en el PCA (poblaciones más cercanas o que solo se separan en el PC2 o PC3) y en ADMIXTURE (probablemente compartirían color con un *K* menor y solo se separarían con un *K* mayor). ¿Lo observas?
+
+**3. Paisaje genómico de F<sub>ST</sub>.**
+El gráfico de F<sub>ST</sub> por sitio muestra cómo se distribuye la diferenciación a lo largo de los scaffolds.
+- Cuando el F<sub>ST</sub> de fondo es muy alto (como entre salares aislados), la deriva genética por sí sola produce muchos SNPs con F<sub>ST</sub> = 1, así que un sitio con F<sub>ST</sub> alto **no** es por sí mismo evidencia de selección.
+- Cuando el F<sub>ST</sub> de fondo es más bajo, los pocos SNPs que llegan a F<sub>ST</sub> cercano a 1 son más llamativos y **podrían** ser candidatos de adaptación local (río vs. lago).
+- Para afirmarlo hay que usar métodos de detección de *outliers* que modelen la deriva y la estructura (por ejemplo, pcadapt, BayeScan u OutFLANK) y, idealmente, anotación génica de las regiones.
+
+**4. Divergencia antigua vs. reciente: F<sub>ST</sub> y d<sub>XY</sub>.**
+- ¿Qué par de especies tiene mayor F<sub>ST</sub>? ¿Y mayor d<sub>XY</sub>? ¿Coinciden?
+- Compara la razón entre los F<sub>ST</sub> de ambos pares con la razón entre sus d<sub>XY</sub>. Si el F<sub>ST</sub> del par antiguo es mucho mayor pero su d<sub>XY</sub> es solo un poco mayor, ¿qué papel juega la diversidad dentro de cada especie (π)? Revisa los π de la guía 03.
+- La divergencia neta (d<sub>A</sub>) descuenta la diversidad ancestral. ¿Cambia la conclusión al usar d<sub>A</sub> en vez de d<sub>XY</sub>?
+- Con F<sub>ST</sub>, d<sub>XY</sub>, PCA y ADMIXTURE juntos, ¿qué par de especies se separó hace más tiempo? ¿Es coherente con la historia geológica de cada sistema?
+
+<details>
+<summary><b>Respuesta (pregunta sobre d<sub>A</sub>)</b></summary>
+
+La conclusión no cambia, pero se vuelve mucho más clara.
+
+- En la prueba del taller, según d<sub>XY</sub> el par antiguo fue unas 2 veces más divergente que el reciente; según d<sub>A</sub>, varias veces más.
+- Los dos pares tienen una diversidad interna parecida, y esa diversidad aproxima la que ya tenía su ancestro. En **Lauca–Chungará**, esa "base" es la mayor parte de su d<sub>XY</sub>: casi toda la diferencia entre las dos especies es polimorfismo heredado del ancestro, y solo una fracción pequeña son diferencias acumuladas después de la separación. En **Ascotán–Carcote** es al revés: la mayor parte del d<sub>XY</sub> son diferencias nuevas.
+- Por eso d<sub>XY</sub> subestima la diferencia de antigüedad entre los pares: los dos arrastran una base parecida de diversidad ancestral, y d<sub>A</sub> la quita.
+- Cuidado: Carcote tiene un π bajo (posible cuello de botella). Eso baja el π promedio del par antiguo y **sube** su d<sub>A</sub>, así que parte de la diferencia podría deberse a eso. Aun así, la conclusión cualitativa se mantiene: Ascotán y Carcote se separaron hace mucho más tiempo que Lauca y Chungará.
+
+</details>
 
 ---
 
-# Organización de Datos en computador local: Estructura Genética
 
-Crea una nueva carpeta específica para esta fase del análisis y descarga los siguientes archivos específicos del Clúster:
-
-- ($F_{ST}$): `FST_Antigua_Ascotan_Carcote.weir.fst`, `FST_Antigua_Ascotan_Carcote.weir.log`, `FST_Reciente_Lauca_Chungara.weir.fst` y `FST_Reciente_Lauca_Chungara.weir.log`
-
-- Resultados de PCA (PLINK): `orestias_pca_results.eigenvec`, `orestias_pca_results.eigenval`
-
-- Resultados de Admixture: `orestias_admix.4.Q` y `orestias_admix.fam`
-
-- Metadatos: Copiar el archivo `metadatos_orestias.csv` a esta carpeta también.
-
-Ahora puedes correr los scripts R: `PCA_Orestias.R`, `FST_Orestias.R` y `Admixture_Orestias.R`
-
----
-
-# DISCUSIÓN INTEGRADA DE RESULTADOS
-
-Al combinar los tres análisis, podemos inferir parte de la historia evolutiva de estas poblaciones:
-
-1. Coherencia entre PCA y ADMIXTURE
-En el PCA, las muestras de Ascotán y Carcote están separadas por una distancia enorme en el PC1. Esto se refleja perfectamente en el ADMIXTURE (K=4), donde cada una de estas poblaciones aparece como un bloque de color sólido y puro (sin barras de mezcla). No hay flujo génico actual entre estos salares.
-
-2. La relación Lauca-Chungará
-Mientras que en los salares el $F_{ST}$ es altísimo (0.67), en el Altiplano (Lauca vs Chungará) es mucho menor (0.23). Esto explica por qué en el PCA estas poblaciones están más cerca y por qué, si corriéramos un ADMIXTURE con K=3, probablemente estas dos aparecerían bajo el mismo color. Solo al llegar a K=4 el programa logra identificar las variantes sutiles que las separan.
-
-3. Paisaje Genómico
-El FST por sitio muestra una "nube" alta en los salares, pero en el Altiplano (Lauca-Chungará), la base es baja con muy pocos SNPS que llegan a $F_{ST}=1$.
-Integración: Esos peaks de $F_{ST}$ podrían ser candidatos a ser genes de adaptación local (río vs lago).
-
----

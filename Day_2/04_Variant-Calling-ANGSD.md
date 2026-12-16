@@ -81,6 +81,13 @@ El script necesario para realizar este análisis se encuentra disponible en la c
 /home/courses/$USER/Day02/scripts/angsd_haema.sbatch
 ```
 
+El script usa el ambiente `haema_angsd` (ANGSD 0.940) instalado en la cuenta `student24`, igual que hicimos con FreeBayes: lo activa por su ruta completa, `conda activate /home/courses/student24/.conda/envs/haema_angsd`, así que pueden lanzarlo desde su cuenta sin instalar nada. Si quieren revisar (o, fuera del taller, ejecutar) la versión actualizada, cópienla primero desde `student24`:
+
+```bash
+cp /home/courses/student24/Day02/scripts/angsd_haema.sbatch /home/courses/$USER/Day02/scripts/
+grep "conda activate" /home/courses/$USER/Day02/scripts/angsd_haema.sbatch
+```
+
 Ahora analicemos el detalle del script. Como ya vimos en los scripts previos, la primera sección es la **cabecera y configuración del entorno**. Esta parte le indica al sistema operativo y al gestor de tareas (SLURM) cómo debe ejecutarse el script y qué recursos necesita. La segunda sección es la de **definición de rutas y organización**, donde definimos las variables que el script utilizará. Luego, tenemos la sección de **carga de ambiente y gestión de software**.
 
 Sección **configuración de hilos y filtros de calidad**: en esta etapa preparamos las variables que ANGSD utilizará para decidir qué datos son lo suficientemente buenos para ser analizados.

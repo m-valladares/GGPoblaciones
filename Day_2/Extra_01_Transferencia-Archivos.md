@@ -1,12 +1,88 @@
-# Transferir archivos entre su computador y el clúster: `cp`, `scp` y `rsync`
+# Extras: revisar sus trabajos en el clúster y transferir archivos
 
-Durante el curso todo el trabajo ocurre en el clúster, pero tarde o temprano querrán **llevarse algo a su computador**: un reporte de MultiQC para abrirlo en el navegador, un VCF filtrado para analizarlo en R, los gráficos de un análisis o una carpeta completa de resultados. También puede pasar lo contrario: **subir** al clúster un script o una tabla que prepararon en su computador.
+Esta guía reúne dos cosas que les servirán durante todo el curso (y después):
 
-Esta guía explica tres comandos para copiar archivos, cuándo usar cada uno y cómo evitar los errores más comunes.
+- **Parte A:** cómo ver qué trabajos tienen corriendo en el clúster y cómo cancelarlos.
+- **Parte B:** cómo copiar archivos entre su computador y el clúster con `cp`, `scp` y `rsync`.
 
 ---
 
-## 1. Antes de empezar: ¿dónde se escribe cada comando?
+# Parte A. Ver y cancelar sus trabajos
+
+## A.1 ¿Por qué importa?
+
+El nodo del curso (`gn003`) tiene **128 cores para unas 30 personas**, y cada `srun` o `sbatch` usa 4. Si se les suspende el computador, se corta el WiFi o cierran la terminal sin escribir `exit`, el `srun` puede **seguir corriendo en el clúster**, reteniendo sus 4 cores hasta que se cumpla el tiempo pedido (`--time`). Con unas pocas sesiones olvidadas, el resto del curso se queda sin recursos.
+
+## A.2 Ver sus trabajos
+
+Ejecuten estos comandos en el **nodo login** del clúster (el *prompt* dice `leftraru1`, `leftraru2`…). También funcionan dentro de un `srun`.
+
+```bash
+squeue -a --me
+```
+
+Ejemplo de salida:
+
+```
+             JOBID PARTITION     NAME     USER ST       TIME  NODES NODELIST(REASON)
+          19409790     mi100     bash student2  R       3:59      1 gn003
+```
+
+- `JOBID`: número del trabajo (lo necesitan para cancelarlo).
+- `NAME`: `bash` es una sesión interactiva de `srun`; un `sbatch` muestra el nombre que le dieron con `#SBATCH -J`.
+- `ST`: estado. `R` = corriendo (*running*); `PD` = esperando recursos (*pending*).
+- `TIME`: cuánto tiempo lleva.
+
+**Usen siempre `-a`.** La partición del curso (`mi100`) está configurada como **oculta** en el NLHPC, y `squeue` sin `-a` no muestra sus trabajos, ni siquiera los propios: responde solo con el encabezado, como si no tuvieran nada corriendo. La opción `--me` muestra solo los trabajos de su usuario (equivale a `-u $USER`).
+
+Una versión con columnas más claras (usuario completo, estado en palabras y CPUs):
+
+```bash
+squeue -a --me -o "%.10i %.12j %.8T %.10M %.4C %R"
+```
+
+Para ver también los trabajos que **ya terminaron** hoy (y si terminaron bien, fallaron o fueron cancelados):
+
+```bash
+sacct -X --starttime today --format=JobID,JobName,State,Elapsed,AllocCPUS
+```
+
+## A.3 Cancelar trabajos
+
+```bash
+# Cancelar UN trabajo (reemplacen por su JOBID)
+scancel 19409790
+
+# Cancelar TODOS sus trabajos (srun y sbatch)
+scancel -u $USER
+```
+
+Si ejecutan `scancel -u $USER` estando **dentro** de un `srun`, también se cancela esa sesión: verán un mensaje como `CANCELLED ... DUE to SIGNAL Terminated` y volverán al nodo login. Es normal.
+
+Ojo: `scancel -u $USER` también cancela los `sbatch` que estén corriendo (por ejemplo, un mapeo o un llamado de variantes). Si tienen uno que quieren conservar, cancelen las sesiones viejas una por una con `scancel JOBID`.
+
+## A.4 Rutina recomendada
+
+Cada vez que vuelvan de una pausa, se reconecten después de un corte o abran una terminal nueva, **antes de pedir un `srun`**:
+
+1. Revisen dónde están: `hostname`. Si dice `gn003`, ya están en el nodo de cómputo y no necesitan otro `srun`.
+2. Revisen sus trabajos: `squeue -a --me`.
+3. Si aparece un `bash` de una sesión anterior que ya no usan, cancélenlo: `scancel JOBID`.
+4. Recién entonces pidan su `srun`.
+
+Y al terminar de trabajar en un nodo de cómputo, salgan siempre con `exit`: eso libera los recursos de inmediato.
+
+---
+
+# Parte B. Transferir archivos: `cp`, `scp` y `rsync`
+
+Durante el curso todo el trabajo ocurre en el clúster, pero tarde o temprano querrán **llevarse algo a su computador**: un reporte de MultiQC para abrirlo en el navegador, un VCF filtrado para analizarlo en R, los gráficos de un análisis o una carpeta completa de resultados. También puede pasar lo contrario: **subir** al clúster un script o una tabla que prepararon en su computador.
+
+Esta parte explica tres comandos para copiar archivos, cuándo usar cada uno y cómo evitar los errores más comunes.
+
+---
+
+## B.1 Antes de empezar: ¿dónde se escribe cada comando?
 
 Esta es la confusión más frecuente. **Las transferencias entre su computador y el clúster se ejecutan desde la terminal de su propio computador**, no desde la sesión del clúster.
 
@@ -24,7 +100,7 @@ Una forma rápida de saber dónde están: miren el *prompt*. Si dice `[student25
 
 ---
 
-## 2. Los tres comandos en una tabla
+## B.2 Los tres comandos en una tabla
 
 | | `cp` | `scp` | `rsync` |
 |:--|:--|:--|:--|
@@ -39,7 +115,7 @@ La idea central: **`cp` copia "aquí"; `scp` copia "allá", de una sola vez; `rs
 
 ---
 
-## 3. `cp`: copiar dentro de la misma máquina
+## B.3 `cp`: copiar dentro de la misma máquina
 
 Ya lo usamos en el curso para copiar datos y scripts desde la cuenta `student24` a la de cada uno:
 
@@ -55,7 +131,7 @@ cp -r /home/courses/student24/Day02_Backup/VCF /home/courses/$USER/Day02/
 
 ---
 
-## 4. `scp`: copiar entre máquinas, de una sola vez
+## B.4 `scp`: copiar entre máquinas, de una sola vez
 
 `scp` (*secure copy*) usa la misma conexión segura que `ssh`. Su sintaxis es la de `cp`, pero una de las rutas lleva delante `usuario@servidor:`.
 
@@ -82,11 +158,11 @@ Limitación de `scp`: si la descarga se corta a la mitad (se cayó el WiFi, se s
 
 ---
 
-## 5. `rsync`: la herramienta recomendada
+## B.5 `rsync`: la herramienta recomendada
 
 `rsync` compara origen y destino antes de copiar, y **solo transfiere lo que falta o cambió**. Si una descarga se interrumpe, basta con volver a ejecutar el mismo comando.
 
-### 5.1 Sintaxis básica
+### B.5.1 Sintaxis básica
 
 ```
 rsync [opciones] ORIGEN DESTINO
@@ -106,7 +182,7 @@ Qué significa cada opción:
 - `--progress`: muestra el avance de cada archivo.
 - `-e "ssh -p 4603"`: le dice a `rsync` que se conecte por SSH usando el puerto del NLHPC.
 
-### 5.2 La regla de la barra final `/`
+### B.5.2 La regla de la barra final `/`
 
 En `rsync`, una barra al final de la **carpeta de origen** cambia el resultado:
 
@@ -117,7 +193,7 @@ En `rsync`, una barra al final de la **carpeta de origen** cambia el resultado:
 
 Una forma de recordarlo: **sin barra = "la caja"; con barra = "lo que hay dentro de la caja"**. Si no están seguros, usen primero la vista previa (siguiente sección).
 
-### 5.3 Vista previa: `-n` (*dry run*)
+### B.5.3 Vista previa: `-n` (*dry run*)
 
 Antes de una transferencia grande, agreguen `-n` para ver **qué se copiaría, sin copiar nada**:
 
@@ -129,7 +205,7 @@ rsync -avhn -e "ssh -p 4603" \
 
 Si la lista se ve bien, ejecuten el mismo comando sin la `n`.
 
-### 5.4 Copiar solo algunos archivos
+### B.5.4 Copiar solo algunos archivos
 
 Muchas veces no necesitan la carpeta entera. Por ejemplo, para bajar **solo los reportes HTML** de FastQC y MultiQC, sin los `.zip`:
 
@@ -155,7 +231,7 @@ rsync -avh --progress -e "ssh -p 4603" \
   ~/Desktop/GGP3/
 ```
 
-### 5.5 Retomar una descarga interrumpida
+### B.5.5 Retomar una descarga interrumpida
 
 Si se cortó la conexión, ejecuten **exactamente el mismo comando** otra vez. `rsync` revisa qué ya está completo y sigue con lo que falta. Para archivos grandes (un BAM, un VCF de varios GB), agreguen `--partial`, que conserva el pedazo ya descargado en vez de borrarlo:
 
@@ -165,7 +241,7 @@ rsync -avh --progress --partial -e "ssh -p 4603" \
   ~/Desktop/
 ```
 
-### 5.6 Subir archivos al clúster
+### B.5.6 Subir archivos al clúster
 
 Se invierte el orden: primero su computador (origen), después el clúster (destino).
 
@@ -175,7 +251,7 @@ rsync -avh --progress -e "ssh -p 4603" \
   student25@leftraru.nlhpc.cl:/home/courses/student25/mis_scripts/
 ```
 
-### 5.7 `rsync` también funciona dentro del clúster
+### B.5.7 `rsync` también funciona dentro del clúster
 
 Sin `usuario@servidor:` ni `-e`, `rsync` copia entre carpetas de la misma máquina, como `cp`, pero con todas sus ventajas (retomar, vista previa, filtros):
 
@@ -185,7 +261,7 @@ rsync -avh /home/courses/student24/Day02_Backup/VCF /home/courses/$USER/Day02/
 
 ---
 
-## 6. Escribir menos: un alias en `~/.ssh/config`
+## B.6 Escribir menos: un alias en `~/.ssh/config`
 
 Escribir `-e "ssh -p 4603" student25@leftraru.nlhpc.cl:` en cada comando es largo y fácil de equivocar. En **su computador** pueden crear (o editar) el archivo `~/.ssh/config` y agregar:
 
@@ -217,7 +293,7 @@ VS Code también reconoce este alias: en *Remote-SSH* aparecerá `nlhpc` en la l
 
 ---
 
-## 7. Buenas prácticas
+## B.7 Buenas prácticas
 
 - **Descarguen resultados, no datos crudos.** Los FASTQ y BAM pesan GB; casi nunca los necesitan en su computador. Los reportes HTML, tablas, VCF filtrados y gráficos pesan poco.
 - **Revisen el tamaño antes de descargar**, desde el clúster:
@@ -238,7 +314,7 @@ VS Code también reconoce este alias: en *Remote-SSH* aparecerá `nlhpc` en la l
 
 ---
 
-## 8. Resumen rápido
+## B.8 Resumen rápido
 
 ```bash
 # Dentro del clúster
@@ -261,7 +337,7 @@ rsync -avhn ...
 |:--|:--|:--|
 | `ssh: connect to host ... port 22: Connection refused` o se queda esperando | Falta el puerto | `scp -P 4603` / `rsync -e "ssh -p 4603"` |
 | `No such file or directory` en su propia ruta | Ejecutaron el comando **en el clúster** | Salgan (`exit`) o abran otra pestaña en su computador |
-| La carpeta quedó "duplicada" (`VCF/VCF/`) o los archivos quedaron sueltos | Barra final `/` en el origen | Revisen la regla de la sección 5.2 y usen `-n` |
+| La carpeta quedó "duplicada" (`VCF/VCF/`) o los archivos quedaron sueltos | Barra final `/` en el origen | Revisen la regla de la sección B.5.2 y usen `-n` |
 | `Permission denied` al subir | Ruta de destino que no es suya | Suban solo dentro de `/home/courses/SU_USUARIO/` |
 | `Connection reset by peer` tras muchos intentos | El clúster bloqueó temporalmente su IP | Esperen 15–30 minutos; usen el alias con `ControlMaster` |
 

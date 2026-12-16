@@ -75,7 +75,7 @@ El estimador de Weir y Cockerham (1984) calcula, en cada sitio, un F<sub>ST</sub
 - **Es coherente en la dirección:** el par que lleva más tiempo aislado está más diferenciado. Pero esa razón **no** dice que el par antiguo se separó 3 veces antes, por dos motivos:
   1. F<sub>ST</sub> no crece en línea recta con el tiempo: tiene un techo en 1 y se va "saturando". A medida que más sitios se fijan para alelos distintos, cada generación adicional de aislamiento suma cada vez menos.
   2. F<sub>ST</sub> es relativo: depende de la diversidad **dentro** de cada especie. Carcote tiene la diversidad más baja de las cuatro (guía 03), y eso por sí solo sube el F<sub>ST</sub> del par antiguo.
-- Por eso, para comparar tiempos de separación conviene una medida absoluta, como d<sub>XY</sub> y d<sub>A</sub> (sección 1b).
+- Por eso, para comparar tiempos de separación conviene una medida absoluta, como d<sub>XY</sub> (sección 1b).
 
 </details>
 
@@ -96,25 +96,11 @@ d<sub>XY</sub> es una medida **absoluta**: el número promedio de diferencias po
 
 Para la pregunta de esta guía (divergencia antigua vs. reciente) se espera que el par antiguo (Ascotán–Carcote) tenga **mayor d<sub>XY</sub>**. Si tuviera un F<sub>ST</sub> mucho mayor pero un d<sub>XY</sub> parecido al del par reciente, la diferencia en F<sub>ST</sub> vendría más de una baja diversidad en los salares que de un tiempo de separación mayor.
 
-### Divergencia neta (d<sub>A</sub>)
-
-d<sub>XY</sub> tiene dos componentes. Cuando dos especies se separan, sus secuencias ya diferían porque la población ancestral tenía diversidad. Después de la separación, cada linaje acumula mutaciones propias. Así:
+**¿De qué está hecho d<sub>XY</sub>?** Cuando dos especies se separan, sus secuencias ya diferían, porque la población ancestral tenía diversidad. Después, cada linaje acumula mutaciones propias. Así:
 
 **d<sub>XY</sub> = diversidad que ya había en la población ancestral + diferencias acumuladas desde la separación**
 
-El primer componente no tiene que ver con el tiempo de separación: un par de especies recién separadas ya tiene un d<sub>XY</sub> igual a la diversidad de su ancestro. La **divergencia neta** de Nei (d<sub>A</sub>) intenta quitar ese componente. Como no conocemos la diversidad del ancestro, la aproximamos por la diversidad actual de las dos especies (su π promedio):
-
-$$d_A = d_{XY} - \frac{\pi_X + \pi_Y}{2}$$
-
-**¿Cómo se interpreta?**
-- d<sub>A</sub> estima las diferencias por sitio que se acumularon **después** de la separación. Bajo un modelo simple (sin flujo génico y con tamaños poblacionales constantes), d<sub>A</sub> ≈ 2μ*t*, donde μ es la tasa de mutación por sitio y generación y *t* el número de generaciones desde la separación. Por eso d<sub>A</sub> es la medida más directamente relacionada con el **tiempo de divergencia**.
-- d<sub>A</sub> cercano a 0: casi toda la diferencia entre las especies es polimorfismo heredado del ancestro (separación muy reciente o con flujo génico).
-- Comparar d<sub>A</sub> con d<sub>XY</sub> indica qué fracción de la divergencia es nueva y qué fracción es heredada.
-
-**Cuidados:**
-- Supone que la diversidad actual de cada especie se parece a la del ancestro. Si una especie pasó por un cuello de botella, su π es bajo y d<sub>A</sub> queda **sobrestimado**.
-- El flujo génico después de la separación reduce d<sub>XY</sub> y, por lo tanto, d<sub>A</sub>.
-- Para convertir d<sub>A</sub> en años hacen falta la tasa de mutación y el tiempo generacional, que en *Orestias* no se conocen con precisión. En el taller lo usamos solo para **comparar** los dos pares.
+Por eso un par de especies recién separadas ya tiene un d<sub>XY</sub> parecido a la diversidad de su ancestro, y d<sub>XY</sub> no crece en proporción directa al tiempo de separación. Para convertirlo en años harían falta la tasa de mutación y el tiempo generacional, que en *Orestias* no se conocen con precisión: en el taller lo usamos solo para **comparar** los dos pares.
 
 > **Para pensar (escribe tu predicción):** ¿qué par de especies tendrá mayor d<sub>XY</sub>? ¿Esperas que la razón entre los d<sub>XY</sub> de ambos pares sea igual a la razón entre sus F<sub>ST</sub>? ______
 
@@ -157,7 +143,6 @@ awk -F'\t' 'NR>1 && (($1=="Ascotan" && $2=="Carcote") || ($1=="Carcote" && $2=="
 - El par antiguo tiene mayor d<sub>XY</sub>, igual que mayor F<sub>ST</sub>: las dos medidas ordenan igual.
 - Pero las razones **no** son iguales: en la prueba del taller, el par antiguo fue unas 3 veces más diferenciado según F<sub>ST</sub>, pero solo unas 2 veces más divergente según d<sub>XY</sub>.
 - ¿Por qué? d<sub>XY</sub> incluye la diversidad que ya tenía el ancestro, que es parecida en los dos pares. Esa "base" común achica la razón. F<sub>ST</sub>, en cambio, sube cuando la diversidad interna baja, como en Carcote.
-- Cuando descontamos la diversidad ancestral con d<sub>A</sub>, la razón sube mucho más (ver la respuesta del punto 4 de la discusión integrada).
 
 </details>
 
@@ -312,7 +297,7 @@ El método de Evanno se basa en la tasa de cambio de la verosimilitud ln P(D) en
 Descarga con VS Code (clic derecho → **Download...**; ver la sección 5 de `00_configuracion_cluster.md`) a la carpeta `Day03_local\datos\04_estructura` de tu computador:
 
 - **F<sub>ST</sub>:** `FST_Antigua_Ascotan_Carcote.weir.fst`, `FST_Antigua_Ascotan_Carcote.log`, `FST_Reciente_Lauca_Chungara.weir.fst` y `FST_Reciente_Lauca_Chungara.log`.
-- **d<sub>XY</sub>:** `orestias_dxy.txt`, dentro de `pixy_resultados/` (descarga el archivo, no la carpeta). El script también usa el π de cada especie (`orestias_pi.txt`), que ya descargaste a `datos/03_diversidad/` en la guía 03.
+- **d<sub>XY</sub>:** `orestias_dxy.txt`, dentro de `pixy_resultados/` (descarga el archivo, no la carpeta).
 - **PCA:** `orestias_pca_results.eigenvec` y `orestias_pca_results.eigenval`.
 - **ADMIXTURE:** `orestias_admix.fam` y las carpetas **completas** `admix_seed1/`, `admix_seed2/` y `admix_seed3/` (clic derecho sobre cada carpeta → **Download...**). Aquí sí se descargan las carpetas: el script las busca dentro de `datos/04_estructura/`.
 
@@ -364,7 +349,7 @@ Luego corre en RStudio: `04b_FST_Orestias.R`, `04c_PCA_Orestias.R` y `04d_Admixt
 | 3. Densidad | Distribución del F<sub>ST</sub> por SNP de ambos pares, con su F<sub>ST</sub> global | `FST_Densidad_Orestias.png` |
 | 4. Paisaje genómico | F<sub>ST</sub> de cada SNP a lo largo de los 50 scaffolds con más SNPs | `FST_por_sitio.png` |
 | 5. Sitios extremos | Cuántos SNPs tienen F<sub>ST</sub> = 1 (diferencias fijas) y la lista del 1% más alto | `FST_top1pct_sitios.csv` |
-| 6. d<sub>XY</sub> y d<sub>A</sub> | d<sub>XY</sub> de cada par (de pixy), d<sub>A</sub> = d<sub>XY</sub> − (π<sub>1</sub>+π<sub>2</sub>)/2, y las razones antiguo/reciente | `Divergencia_FST_dXY_dA.csv`, `Divergencia_FST_dXY_dA.png` |
+| 6. d<sub>XY</sub> | d<sub>XY</sub> de cada par (de pixy) y las razones antiguo/reciente de F<sub>ST</sub> y d<sub>XY</sub> | `Divergencia_FST_dXY.csv`, `Divergencia_FST_dXY.png` |
 | | d<sub>XY</sub> en ventanas de 100 kb | `dXY_ventanas.png` |
 
 `04c_PCA_Orestias.R`: PCA a partir de los archivos de PLINK (`.eigenvec`, `.eigenval`).
@@ -407,20 +392,8 @@ El gráfico de F<sub>ST</sub> por sitio muestra cómo se distribuye la diferenci
 **4. Divergencia antigua vs. reciente: F<sub>ST</sub> y d<sub>XY</sub>.**
 - ¿Qué par de especies tiene mayor F<sub>ST</sub>? ¿Y mayor d<sub>XY</sub>? ¿Coinciden?
 - Compara la razón entre los F<sub>ST</sub> de ambos pares con la razón entre sus d<sub>XY</sub>. Si el F<sub>ST</sub> del par antiguo es mucho mayor pero su d<sub>XY</sub> es solo un poco mayor, ¿qué papel juega la diversidad dentro de cada especie (π)? Revisa los π de la guía 03.
-- La divergencia neta (d<sub>A</sub>) descuenta la diversidad ancestral. ¿Cambia la conclusión al usar d<sub>A</sub> en vez de d<sub>XY</sub>?
 - Con F<sub>ST</sub>, d<sub>XY</sub>, PCA y ADMIXTURE juntos, ¿qué par de especies se separó hace más tiempo? ¿Es coherente con la historia geológica de cada sistema?
 
-<details>
-<summary><b>Respuesta (pregunta sobre d<sub>A</sub>)</b></summary>
-
-La conclusión no cambia, pero se vuelve mucho más clara.
-
-- En la prueba del taller, según d<sub>XY</sub> el par antiguo fue unas 2 veces más divergente que el reciente; según d<sub>A</sub>, varias veces más.
-- Los dos pares tienen una diversidad interna parecida, y esa diversidad aproxima la que ya tenía su ancestro. En **Lauca–Chungará**, esa "base" es la mayor parte de su d<sub>XY</sub>: casi toda la diferencia entre las dos especies es polimorfismo heredado del ancestro, y solo una fracción pequeña son diferencias acumuladas después de la separación. En **Ascotán–Carcote** es al revés: la mayor parte del d<sub>XY</sub> son diferencias nuevas.
-- Por eso d<sub>XY</sub> subestima la diferencia de antigüedad entre los pares: los dos arrastran una base parecida de diversidad ancestral, y d<sub>A</sub> la quita.
-- Cuidado: Carcote tiene un π bajo (posible cuello de botella). Eso baja el π promedio del par antiguo y **sube** su d<sub>A</sub>, así que parte de la diferencia podría deberse a eso. Aun así, la conclusión cualitativa se mantiene: Ascotán y Carcote se separaron hace mucho más tiempo que Lauca y Chungará.
-
-</details>
 
 ---
 

@@ -19,7 +19,7 @@ La lógica del día es: **mirar los datos → decidir filtros → calcular → i
 | 03 | `03a_Diversidad_genetica.md` | Clúster | Ho, He, F<sub>IS</sub> y π por población (π por sitio con pixy) |
 | 03 | `03b_Diversidad_Genetica_Orestias.R` | RStudio | Gráficos y tablas de diversidad |
 | 04 | `04a_Estructura_genetica.md` | Clúster | F<sub>ST</sub>, d<sub>XY</sub> (pixy), PCA y ADMIXTURE |
-| 04 | `04b_FST_Orestias.R` | RStudio | F<sub>ST</sub>, d<sub>XY</sub> y d<sub>A</sub> entre pares de especies (divergencia antigua vs. reciente) |
+| 04 | `04b_FST_Orestias.R` | RStudio | F<sub>ST</sub> y d<sub>XY</sub> entre pares de especies (divergencia antigua vs. reciente) |
 | 04 | `04c_PCA_Orestias.R` | RStudio | PCA |
 | 04 | `04d_Admixture_Orestias.R` | RStudio | CV error y barplots de ancestría |
 | 05 | `05_ejercicio_sensibilidad.md` | Solo lectura | Demostración (resultados preparados por el equipo docente y mostrados en clase): ¿cuánto cambian los resultados según `--minDP` y `--maf`? |

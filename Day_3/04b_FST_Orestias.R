@@ -3,7 +3,6 @@
 #     Divergencia antigua (Ascotán–Carcote) vs. divergencia reciente (Lauca–Chungará)
 # ==============================================================================
 # Entrada: datos/04_estructura/ (FST_*.weir.fst, FST_*.log y orestias_dxy.txt de pixy)
-#          datos/03_diversidad/orestias_pi.txt (pi de cada especie, de la guía 03)
 # Salida:  figuras/04_estructura/
 # Antes de correr: Session > Set Working Directory > To Source File Location
 # ==============================================================================
@@ -159,19 +158,17 @@ print(count(top_1pct, Comparacion))
 # con FST = 1. Para hablar de selección hay que usar pcadapt, BayeScan u OutFLANK.
 
 # ==============================================================================
-# 6. DIVERGENCIA ABSOLUTA (dXY) Y NETA (dA) CON PIXY
+# 6. DIVERGENCIA ABSOLUTA (dXY) CON PIXY
 # ==============================================================================
 # FST es relativo: depende de la diversidad dentro de cada especie.
 # dXY es absoluto: diferencias por sitio ENTRE especies; refleja el tiempo desde
 # la separación (más la diversidad ancestral).
-# dA = dXY - (piX + piY) / 2 descuenta la diversidad ancestral (Nei).
 #
 # Como con pi, el valor de cada par se calcula sumando numeradores
 # (count_diffs) y denominadores (count_comparisons) de todas las ventanas.
 
 archivo_dxy <- file.path(dir_estr, "orestias_dxy.txt")
-archivo_pi  <- file.path(dir_div, "orestias_pi.txt")
-exigir_archivos(c(archivo_dxy, archivo_pi))
+exigir_archivos(archivo_dxy)
 
 # Especies de cada par (como aparecen en pixy_poblaciones.txt)
 pares_especies <- comparaciones %>%
@@ -201,51 +198,41 @@ resumen_dxy <- dxy_ventanas %>%
             Sitios_dXY = sum(no_sites, na.rm = TRUE),
             .groups = "drop")
 
-# pi de cada especie (misma salida de pixy que en la guía 03)
-pi_especie <- read.delim(archivo_pi, na.strings = c("NA", "nan", "NaN")) %>%
-  group_by(pop) %>%
-  summarize(pi = sum(count_diffs, na.rm = TRUE) / sum(count_comparisons, na.rm = TRUE),
-            .groups = "drop")
-
 tabla_divergencia <- pares_especies %>%
   select(Comparacion, Especie1, Especie2) %>%
   left_join(resumen_log %>% select(Comparacion, Fst_Weighted), by = "Comparacion") %>%
-  left_join(resumen_dxy, by = "Comparacion") %>%
-  left_join(pi_especie %>% rename(Especie1 = pop, pi_Especie1 = pi), by = "Especie1") %>%
-  left_join(pi_especie %>% rename(Especie2 = pop, pi_Especie2 = pi), by = "Especie2") %>%
-  mutate(dA = dXY - (pi_Especie1 + pi_Especie2) / 2)
+  left_join(resumen_dxy, by = "Comparacion")
 
 cat("\n==================== DIVERGENCIA ENTRE PARES DE ESPECIES ====================\n")
 print(as.data.frame(tabla_divergencia %>%
-  mutate(across(c(dXY, pi_Especie1, pi_Especie2, dA), ~ signif(.x, 3)),
+  mutate(dXY = signif(dXY, 3),
          Fst_Weighted = round(Fst_Weighted, 3))))
 
 razones <- tabla_divergencia %>% arrange(Comparacion)
 cat("\nRazón antigua / reciente:\n")
 cat("  FST: ", round(razones$Fst_Weighted[1] / razones$Fst_Weighted[2], 2), "\n")
 cat("  dXY: ", round(razones$dXY[1] / razones$dXY[2], 2), "\n")
-cat("  dA:  ", round(razones$dA[1] / razones$dA[2], 2), "\n")
 
-write.csv(tabla_divergencia, file.path(dir_out, "Divergencia_FST_dXY_dA.csv"), row.names = FALSE)
+write.csv(tabla_divergencia, file.path(dir_out, "Divergencia_FST_dXY.csv"), row.names = FALSE)
 
-# --- Gráfico: FST, dXY y dA lado a lado ---
+# --- Gráfico: FST y dXY lado a lado ---
 g_divergencia <- tabla_divergencia %>%
-  select(Comparacion, `F[ST]` = Fst_Weighted, `d[XY]` = dXY, `d[A]` = dA) %>%
+  select(Comparacion, `F[ST]` = Fst_Weighted, `d[XY]` = dXY) %>%
   pivot_longer(-Comparacion, names_to = "Medida", values_to = "Valor") %>%
-  mutate(Medida = factor(Medida, levels = c("F[ST]", "d[XY]", "d[A]"))) %>%
+  mutate(Medida = factor(Medida, levels = c("F[ST]", "d[XY]"))) %>%
   ggplot(aes(x = Comparacion, y = Valor, fill = Comparacion)) +
   geom_col(alpha = 0.85, width = 0.6) +
   geom_text(aes(label = signif(Valor, 3)), vjust = -0.4, size = 3.5) +
   facet_wrap(~ Medida, scales = "free_y", labeller = label_parsed) +
   scale_fill_manual(values = colores_comp) +
   scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
-  labs(title = "Divergencia relativa (FST) y absoluta (dXY, dA)",
-       subtitle = "dXY y dA calculados con pixy sobre todos los sitios (variables e invariantes)",
+  labs(title = "Divergencia relativa (FST) y absoluta (dXY)",
+       subtitle = "dXY calculado con pixy sobre todos los sitios (variables e invariantes)",
        x = NULL, y = NULL, fill = NULL) +
   theme_minimal() +
   theme(axis.text.x = element_blank(), legend.position = "bottom")
 
-ggsave(file.path(dir_out, "Divergencia_FST_dXY_dA.png"), g_divergencia, width = 10, height = 5, dpi = 300)
+ggsave(file.path(dir_out, "Divergencia_FST_dXY.png"), g_divergencia, width = 8, height = 5, dpi = 300)
 
 # --- Gráfico: dXY por ventana genómica (ventanas con suficientes sitios) ---
 min_sitios_ventana <- 500
@@ -273,7 +260,6 @@ cat("\n--- Análisis de FST y dXY finalizado ---\n")
 for (i in seq_len(nrow(tabla_divergencia))) {
   cat("-", as.character(tabla_divergencia$Comparacion[i]),
       ": FST =", round(tabla_divergencia$Fst_Weighted[i], 3),
-      "| dXY =", signif(tabla_divergencia$dXY[i], 3),
-      "| dA =", signif(tabla_divergencia$dA[i], 3), "\n")
+      "| dXY =", signif(tabla_divergencia$dXY[i], 3), "\n")
 }
 cat("Figuras en:", dir_out, "\n")

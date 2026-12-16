@@ -44,6 +44,42 @@ conda create -n filt_vcf -c conda-forge -c bioconda bcftools vcftools htslib pix
 
 Al final, conda muestra `To activate this environment, use: conda activate filt_vcf`. **No es un error**: el ambiente quedó creado. Para activarlo, sigue el paso 3.
 
+<details>
+<summary><strong>Usar el ambiente <code>filt_vcf</code> instalado en la cuenta <code>student28</code></strong></summary>
+
+Para no sobrecargar el clúster (si todos crean el mismo ambiente a la vez, el NLHPC cierra las sesiones), **no instalaremos `filt_vcf` en cada cuenta**. El ambiente ya está instalado en la cuenta de una docente (`student28`) y lo usaremos desde ahí, indicando su **ruta completa**. Tienen permiso para usarlo, pero no para modificarlo.
+
+Una vez dentro del nodo de cómputo (después del `srun`), ejecuten:
+
+```bash
+module purge
+module load miniconda3/24.7.1-zen4-5
+source "$(conda info --base)/etc/profile.d/conda.sh"
+conda activate /home/courses/student28/.conda/envs/filt_vcf
+```
+
+El *prompt* debería empezar con `(filt_vcf)`. Comprobemos que las herramientas responden y que vienen del ambiente de `student28`:
+
+```bash
+bcftools --version | head -1
+vcftools --version
+pixy --version
+
+which bcftools vcftools pixy
+```
+
+Las tres rutas que muestra `which` deben empezar con `/home/courses/student28/.conda/envs/filt_vcf/bin/`.
+
+**¿Por qué la ruta y no el nombre?** `conda activate filt_vcf` busca el ambiente solo en **su propia** cuenta (`/home/courses/SU_USUARIO/.conda/envs/`). Como el ambiente está en otra cuenta, hay que darle la ruta completa.
+
+**Si les aparece un error:**
+- `conda: command not found`: falta `module load miniconda3/24.7.1-zen4-5`.
+- `Run 'conda init' before 'conda activate'`: falta la línea `source ...`. **No ejecuten `conda init`.**
+- `activate does not accept more than one argument`: copiaron un comentario (`# ...`) al final de la línea estando en zsh (nodo login). Copien el comando sin el comentario.
+- `Could not find conda environment` o `Permission denied`: revisen que la ruta esté bien escrita y avisen a un docente.
+
+</details>
+
 ---
 
 ## 3. Activar el ambiente (cada vez que entres)

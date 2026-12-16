@@ -30,14 +30,34 @@ Esta distinción es fundamental y explica por qué no todos los datasets deben a
 
 ### 1.2 Ambiente conda para Variant Calling (FreeBayes)
 
-Usaremos un ambiente dedicado para evitar conflictos con el ambiente de mapeo.
+Usaremos un ambiente dedicado para evitar conflictos con el ambiente de mapeo. **Esta vez no lo instalaremos en cada cuenta:** crear el mismo ambiente en todas las cuentas a la vez genera tantas solicitudes al clúster que este cierra las sesiones. Por eso el ambiente está instalado una sola vez en la cuenta `student24` y todos lo usaremos desde ahí, indicando su ruta completa (tienen permiso de lectura, no de escritura).
 
 ```bash
 conda deactivate
 module purge
 module load miniconda3/24.7.1-zen4-5
-source "$(conda info --base)/etc/profile.d/conda.sh"   # habilita "conda activate" (ver Day02_01)
+source "$(conda info --base)/etc/profile.d/conda.sh"
+conda activate /home/courses/student24/.conda/envs/droso_vc
+```
 
+Comprobemos que las herramientas responden:
+
+```bash
+freebayes --version
+bcftools --version | head -1
+samtools --version | head -1
+```
+
+Deberían ver, por ejemplo, `version:  v1.3.10` para FreeBayes. El script `fbayes_droso.sbatch` ya activa este mismo ambiente por su ruta, así que no tienen que modificarlo.
+
+**Ojo con los comentarios en zsh:** si están en el nodo de login (zsh) y copian una línea que termina en un comentario (`# ...`), zsh le pasa el comentario al comando como si fuera un argumento, y `conda activate` responde `activate does not accept more than one argument`. Copien la línea sin el comentario. Dentro de un `srun --pty bash` o de un script `sbatch` (bash) no pasa.
+
+<details>
+<summary><strong>Cómo se creó este ambiente (referencia, no lo ejecuten durante el curso)</strong></summary>
+
+El ambiente se creó una vez, desde un nodo de cómputo, con:
+
+```bash
 conda create -n droso_vc \
   -c conda-forge \
   -c bioconda \
@@ -47,33 +67,11 @@ conda create -n droso_vc \
   parallel
 ```
 
-Además de FreeBayes, bcftools y samtools, instalamos **GNU parallel**, que usaremos para analizar varias ventanas del genoma al mismo tiempo.
+Además de FreeBayes, bcftools y samtools, incluye **GNU parallel**, que usaremos para analizar varias ventanas del genoma al mismo tiempo.
 
 **¿Por qué `"freebayes>=1.3"`?** Si solo escribimos `freebayes`, conda puede elegir una versión muy antigua (1.0.2, de 2016) para que sea compatible con las versiones más nuevas de samtools y bcftools. Al indicar una versión mínima, obligamos a conda a buscar una combinación que incluya un FreeBayes actual. Es una buena práctica fijar las versiones de los programas clave de un análisis, porque así el resultado es reproducible. Las comillas son necesarias para que la terminal no interprete el símbolo `>` como una redirección.
 
-Activamos el ambiente:
-
-```bash
-conda activate droso_vc
-```
-
-<details>
-<summary><strong>Si no pudieron crear o activar el ambiente</strong></summary>
-
-Si `conda activate` responde que primero deben ejecutar `conda init`, **no lo ejecuten** (modifica de forma permanente su `~/.bashrc`; ver Day02_01). En su lugar, habiliten conda solo para esta sesión y vuelvan a activar el ambiente:
-
-```bash
-source "$(conda info --base)/etc/profile.d/conda.sh"
-conda activate droso_vc
-```
-
-Si la instalación falla o tarda demasiado, pueden usar el ambiente que ya está instalado en la cuenta `student24`, indicando su ruta completa:
-
-```bash
-conda activate /home/courses/student24/.conda/envs/droso_vc
-```
-
-**Ojo:** el script `fbayes_droso.sbatch` activa el ambiente por su nombre (`conda activate droso_vc`). Si usan el ambiente de `student24`, cambien esa línea del script por la ruta completa de arriba.
+Para compartir un ambiente así con otras cuentas del mismo grupo, el dueño le da permiso de lectura al grupo (`chmod -R g+rX,g-w` sobre la carpeta del ambiente y `g+rx` sobre `~/.conda` y `~/.conda/envs`). En sus propios proyectos, pueden crear este ambiente en su cuenta con el comando de arriba.
 
 </details>
 
@@ -151,11 +149,20 @@ Aquí el desglose paso a paso de `awk`:
 
 Luego de construir los archivos accesorios (`bamlist.txt` y `regions.txt`) podemos hacer el llamado de variantes. Este paso es bastante demandante computacionalmente y es recomendable correrlo usarlo un script `sbatch`. En el directorio `Day02`→`scripts` está el documento `fbayes_droso.sbatch` que contiene las instrucciones para el mapeo. Primero, para ganar tiempo, lo lanzaremos como trabajo al clúster y después explicaremos su contenido.
 
+Antes de lanzarlo, copiemos la versión actualizada del script desde la cuenta `student24` (activa el ambiente compartido de la sección 1.2). Si ya tenían una copia, esta la reemplaza:
+
+```bash
+cp /home/courses/student24/Day02/scripts/fbayes_droso.sbatch /home/courses/$USER/Day02/scripts/
+```
+
 ```bash
 cd /home/courses/$USER/Day02/scripts
 
 # Veamos el contenido del directorio
 ls
+
+# Comprobemos que el script usa el ambiente de student24
+grep "conda activate" fbayes_droso.sbatch
 
 # Lancemos el trabajo
 sbatch fbayes_droso.sbatch
@@ -346,7 +353,7 @@ Antes de usar los comandos de bcftools, tenemos que activar el ambiente que cont
 module purge
 module load miniconda3/24.7.1-zen4-5
 source "$(conda info --base)/etc/profile.d/conda.sh"
-conda activate droso_vc
+conda activate /home/courses/student24/.conda/envs/droso_vc
 
 cd /home/courses/${USER}/Day02/VCF
 ```

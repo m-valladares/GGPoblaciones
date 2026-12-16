@@ -106,6 +106,51 @@ Deberían ver:
 - `dataset_taller_chr9.ann.vcf.gz`: las mismas variantes, anotadas con SnpEff (Parte 2).
 - `popmap.txt`: a qué población pertenece cada individuo.
 
+### ¿De dónde vienen estos datos?
+
+Son genomas completos de *Rattus rattus* secuenciados a **baja cobertura**, alineados contra el genoma de referencia de la especie (Rrattus_CSIRO_v1, GCF_011064425.1). Usamos solo el **cromosoma 9** (NC_046162.1, ~96,7 Mb) para que los análisis corran en clase.
+
+| Población | Individuos | Profundidad promedio por individuo |
+|---|---|---|
+| Santiago (Chile) | 7 | 3,0–4,0× |
+| Brasil | 7 | 3,2–4,1× |
+| Madre de Dios (Perú) | 7 | 3,4–5,7× |
+| Argentina | 5 | 4,0–6,2× |
+
+**Cómo se llamaron las variantes.** Con `bcftools mpileup` + `bcftools call -m`, usando solo lecturas con calidad de mapeo ≥ 10 y bases con calidad ≥ 30, y sin indels. El llamado se hizo con todos los individuos del proyecto juntos, no solo con estos 26.
+
+**Qué filtros tiene el VCF de hoy:**
+- Solo **SNPs bialélicos** (dos alelos por sitio).
+- **QUAL > 30**: el programa está razonablemente seguro de que el sitio es variable.
+- **Menos de 10 % de genotipos faltantes** por sitio.
+- **Frecuencia del alelo menor (MAF) ≥ 5 %**, calculada en los 56 individuos del proyecto que pasaron el control de calidad. Este filtro venía de un análisis anterior (estructura poblacional) y lo vamos a discutir el viernes: para buscar selección **no** conviene, porque borra las variantes raras. Para los ROH de hoy importa poco: el modelo trabaja con menos sitios, pero los tramos homocigotos largos se siguen viendo.
+- **Sin** filtro de equilibrio de Hardy-Weinberg ni poda por desequilibrio de ligamiento. Una poda por LD dejaría SNPs separados y rompería justamente los tramos que buscamos.
+
+> **Ojo:** al quedarnos con 26 de los 56 individuos aparecen variantes que son raras *dentro de este subconjunto*. Por eso el filtro de MAF no se nota a simple vista en el VCF de hoy.
+
+### ¿Por qué genotipos llamados y no verosimilitudes, con 3–6×?
+
+Con baja cobertura, la alternativa más segura es no llamar genotipos y trabajar con sus **probabilidades** (ANGSD, que usaremos mañana para el SFS). Hoy usamos genotipos llamados porque son más simples y los acepta cualquier programa, incluido `bcftools roh`. Pero con 3–6× la elección importa, y hay que saber dónde está el riesgo.
+
+Un heterocigoto tiene un alelo de cada tipo. Si el sitio tiene *d* lecturas y cada una sale al azar de uno de los dos cromosomas, la probabilidad de que **todas** vengan del mismo cromosoma, y el heterocigoto se lea como homocigoto, es:
+
+$$P(\text{perder el heterocigoto}) = 2 \times \left(\tfrac{1}{2}\right)^{d}$$
+
+- $\left(\tfrac{1}{2}\right)^{d}$: probabilidad de que las *d* lecturas vengan todas del cromosoma materno.
+- $\times 2$: lo mismo puede pasar con el paterno.
+
+| Lecturas en el sitio (*d*) | 2 | 3 | 4 | 6 |
+|---|---|---|---|---|
+| Probabilidad de perder el heterocigoto | 0,50 | 0,25 | 0,125 | 0,03 |
+
+Con 3–4× de promedio, muchos sitios tienen 2 o 3 lecturas. Uno de cada cuatro heterocigotos puede leerse como homocigoto. Eso **alarga los ROH** e infla la homocigosis.
+
+> **Pero el programa de llamado "rellena".** `bcftools call` no decide solo con las lecturas: también usa la frecuencia del alelo en la población (un *prior*). Si un alelo es común, a un individuo con una sola lectura le puede asignar un heterocigoto que las lecturas no pueden mostrar. En este VCF, **el 25 % de los genotipos con 1 sola lectura están llamados como heterocigotos**. Parte de los heterocigotos que vemos a baja profundidad son una inferencia, no una observación.
+>
+> **Consecuencia:** con 3–6×, el F_ROH depende de cómo se trate la incertidumbre del genotipo. En estos mismos datos, `bcftools roh` con genotipos llamados (`-G30`) da F_ROH de 0,02–0,13, y con verosimilitudes (sin `-G30`) da 0,15–0,66. Con genotipos llamados, el F_ROH **sube con la profundidad** de cada individuo, una señal técnica; con verosimilitudes no. Comparen poblaciones solo con el mismo método, y desconfíen de los valores absolutos.
+
+Por eso usamos `--ignore-homref`, por eso al final revisamos la profundidad de cada individuo, y por eso Santiago y Brasil (las coberturas más bajas) merecen más cautela.
+
 Miremos rápido el VCF:
 
 ```bash
@@ -136,7 +181,7 @@ Calcularemos los bloques de homocigosis usando un **Modelo Oculto de Markov (HMM
 cd ~/Day03_ROH/Resultados
 # -G30: usar los genotipos (GT) asumiendo una calidad Phred de 30
 # -e -: estimar las frecuencias alélicas a partir de las mismas muestras
-# --ignore-homref: ignorar los homocigotos para el alelo de referencia (vital para cobertura 1x-5x)
+# --ignore-homref: ignorar los homocigotos para el alelo de referencia (vital con baja cobertura, aquí 3–6×)
 bcftools roh -G30 -e - --ignore-homref -o output_roh_raw.txt ../Data/dataset_taller_chr9.vcf.gz
 ```
 
@@ -193,7 +238,7 @@ Fíjense en dos cosas:
 - **No hay ROH de más de 1 Mb.** No hubo endogamia de las últimas decenas de generaciones en ninguna población (o, a baja cobertura, los errores de genotipo cortaron los ROH largos en pedazos).
 - **Dos de los cinco ROH más largos tienen casi el mismo largo y la misma posición en individuos distintos.** Si fuera endogamia de cada individuo, cada uno tendría sus ROH en lugares distintos. Un ROH compartido por varios individuos apunta a un rasgo de la **región**: baja recombinación, baja diversidad, o un haplotipo que aumentó de frecuencia en la población. Lo revisamos en el caso para discutir, al final de la Parte 1.
 
-> ⚠️ **Ojo con la baja cobertura.** A 1–5× se pierden heterocigotos (se leen como homocigotos), y eso **infla** los ROH. Si sus datos son de baja cobertura, comparen poblaciones con coberturas similares o usen métodos basados en verosimilitudes de genotipo.
+> ⚠️ **Ojo con la baja cobertura.** A 3–6× los genotipos son inciertos: se pierden heterocigotos (lo que alarga los ROH) y el programa de llamado agrega otros por el prior (lo que los corta). En estos datos, con `-G30`, el F_ROH sube con la profundidad de cada individuo (sección 2). Comparen poblaciones con coberturas similares o usen métodos basados en verosimilitudes de genotipo.
 
 ### 3.1 ¿Cuánta heterocigosis tolera un ROH?
 
@@ -342,10 +387,38 @@ ls *.png
 
 Descarguen o abran las imágenes en VS Code (carpeta `~/Day03_ROH/Resultados`).
 
-**Preguntas:**
-- ¿Qué población acumula más ROH largos (rojos)? ¿Es coherente con un efecto fundador reciente?
-- Brasil y Santiago tienen orígenes distintos. ¿Se diferencian en la dispersión?
-- Si un individuo tiene muchos ROH cortos pero pocos largos, ¿qué dice eso de su historia?
+**Preguntas** (piénsenlas antes de abrir la respuesta):
+
+**1. ¿Qué población acumula más ROH largos (rojos)? ¿Es coherente con un efecto fundador reciente?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+En estos datos, **Madre de Dios** es la que tiene más genoma dentro de ROH. Un ROH largo significa un ancestro común reciente (pocas meiosis lo cortaron), y eso es lo que esperamos en una población que partió de pocos individuos o que está aislada: los padres comparten ancestros cercanos con más frecuencia.
+
+Dos cautelas. Primero, ningún ROH pasa de 1 Mb: no hay señal de endogamia de las últimas generaciones, sino de parentesco algo más antiguo. Segundo, las poblaciones tienen coberturas distintas (Argentina 4–6×, Santiago y Brasil 3–4×), y con baja cobertura el F_ROH depende del método (sección 2). Madre de Dios queda primera tanto con genotipos llamados como con verosimilitudes, lo que hace esa diferencia más confiable que las otras.
+
+</details>
+
+**2. Brasil y Santiago tienen orígenes distintos. ¿Se diferencian en la dispersión?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+La dispersión (cuánto varían los individuos dentro de una población) dice algo distinto que el promedio. Una población grande y bien mezclada tiene individuos parecidos entre sí. Una dispersión alta indica historias familiares distintas: algunos individuos hijos de parientes y otros no, o subestructura dentro del sitio de muestreo.
+
+Esta comparación es justa en lo técnico, porque Brasil (3,2–4,1×) y Santiago (3,0–4,0×) tienen coberturas parecidas. Si una de las dos tiene un individuo muy alejado del resto, revisen su profundidad (sección 5) antes de interpretarlo.
+
+</details>
+
+**3. Si un individuo tiene muchos ROH cortos pero pocos largos, ¿qué dice eso de su historia?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+Que sus padres comparten ancestros **antiguos** pero no recientes. Los ROH cortos vienen de ancestros de hace muchas generaciones, cuyos segmentos la recombinación ya fragmentó; los largos, de ancestros cercanos (ver "¿Cuánto tiempo representa un ROH?"). Muchos ROH cortos y pocos largos es la huella de una población que fue pequeña hace tiempo (un cuello de botella antiguo, como la fundación) pero en la que hoy no se cruzan parientes cercanos.
+
+</details>
 
 ### 5. F_ROH: la endogamia en un número
 
@@ -373,7 +446,7 @@ cd ~/Day03_ROH/Resultados
 awk '{s[$3] += $2; n[$3]++} END {for (p in s) printf "%s\t%.3f\n", p, s[p]/n[p]}' froh_por_individuo.tsv
 ```
 
-**Miren los individuos, no solo los promedios.** ¿Hay algún individuo que se salga mucho de su población? Un valor muy alto puede ser endogamia real (por ejemplo, hijo de parientes) o un artefacto: a baja cobertura se pierden heterocigotos y los ROH se inflan. Para distinguirlo, revisen la profundidad promedio y el número de heterocigotos de cada muestra:
+**Miren los individuos, no solo los promedios.** ¿Hay algún individuo que se salga mucho de su población? Un valor muy alto puede ser endogamia real (por ejemplo, hijo de parientes) o un artefacto: a baja cobertura el F_ROH depende de la profundidad de cada individuo (sección 2). Para distinguirlo, revisen la profundidad promedio y el número de heterocigotos de cada muestra:
 
 ```bash
 cd ~/Day03_ROH/Resultados
@@ -381,7 +454,7 @@ cd ~/Day03_ROH/Resultados
 bcftools stats -s - ../Data/dataset_taller_chr9.vcf.gz | grep "^PSC" | cut -f3,4,5,6,10 | sort -k5,5n
 ```
 
-Si el individuo con F_ROH alto también tiene la profundidad más baja, sospechen del artefacto antes que de la biología.
+Si el individuo con F_ROH alto tiene una profundidad muy distinta de la del resto de su población (más alta o más baja), sospechen del artefacto antes que de la biología. En estos datos, con `-G30`, los individuos con más profundidad tienden a tener más F_ROH.
 
 ### 6. Caso para discutir: un ROH compartido en Madre de Dios
 
@@ -428,10 +501,38 @@ awk '{c[$1","$2] = $3; w[$2] = 1}
 
 A lo largo del cromosoma, la razón típica ronda 0,9. ¿En qué lugar aparece la ventana de 91,5 Mb? ¿Es la única con tan poca diversidad?
 
-**Preguntas:**
-- Si la región de 92 Mb fuera la única ventana con diversidad casi nula, ¿qué proceso sugeriría? ¿Y si hay varias ventanas igual de bajas repartidas por el cromosoma?
-- ¿Qué historia demográfica de Madre de Dios haría que varias regiones, al azar, queden casi fijas?
-- ¿Por qué una región llamativa no basta para afirmar que hubo selección? ¿Qué necesitaríamos para decir que es "más extrema de lo esperado"? (Lo veremos el Día 5: el umbral neutral por simulación.)
+**Preguntas** (piénsenlas antes de abrir la respuesta):
+
+**1. Si la región de 92 Mb fuera la única ventana con diversidad casi nula, ¿qué proceso sugeriría? ¿Y si hay varias ventanas igual de bajas repartidas por el cromosoma?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+Una sola ventana extrema apunta a algo **local**: un barrido selectivo, o un rasgo propio de esa región (baja recombinación, selección de fondo, un problema de mapeo).
+
+Varias ventanas igual de bajas, repartidas al azar, apuntan a un proceso que actúa sobre **todo el genoma**: la deriva. La demografía afecta a todas las regiones por igual, y por azar algunas quedan casi fijas. La selección, en cambio, deja huellas en lugares específicos.
+
+</details>
+
+**2. ¿Qué historia demográfica de Madre de Dios haría que varias regiones, al azar, queden casi fijas?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+Un tamaño efectivo pequeño: una fundación con pocos individuos, un cuello de botella fuerte o un aislamiento prolongado. Es lo que vieron con la Pame: la deriva mueve las frecuencias con varianza pq/2Ne, así que con Ne chico las frecuencias saltan mucho por generación y algunas regiones llegan a fijarse solo por azar. Además, con pocos fundadores, muchas regiones parten con pocos haplotipos distintos.
+
+</details>
+
+**3. ¿Por qué una región llamativa no basta para afirmar que hubo selección? ¿Qué necesitaríamos para decir que es "más extrema de lo esperado"?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+Porque en una población fundadora la deriva **también** produce regiones extremas. Que una región sea la más baja del cromosoma no dice si es más baja de lo que la deriva sola podría producir.
+
+Necesitamos dos cosas. Primero, la distribución esperada sin selección para **esta** población, con su historia demográfica: eso se obtiene simulando datos neutrales con la demografía estimada (Día 4 con fastsimcoal2, y el umbral en el Día 5). Segundo, descartar lo que no es selección: aquí la región tiene poca diversidad en **todas** las poblaciones, lo que apunta a selección de fondo en una zona con muchos genes, no a una adaptación propia de Madre de Dios.
+
+</details>
 
 ## Parte 2: Carga genética
 
@@ -680,19 +781,60 @@ EOL
 Rscript plot_carga.R
 ```
 
-**Preguntas:**
-- ¿Santiago tiene más carga **realizada** que Brasil? ¿Y más **enmascarada**?
-- En todas las poblaciones, la razón enmascarada es mayor que la realizada. ¿Por qué? (pista: si los alelos deletéreos son raros, ¿cómo los encontramos más seguido, en heterocigosis o en homocigosis?)
-- Dentro de cada población, ¿la fracción de homocigotos dentro de ROH es mayor para las deletéreas que para las sinónimas, como esperábamos en el paso 11? Si es menor, piensen en dos explicaciones:
+**Preguntas** (piénsenlas antes de abrir la respuesta):
+
+**1. ¿Santiago tiene más carga realizada que Brasil? ¿Y más enmascarada?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+La respuesta está en su figura y su tabla. Para interpretarla: la carga **realizada** (deletéreas en homocigosis) sube cuando la deriva y el parentesco exponen alelos deletéreos en homocigosis, como tras un cuello de botella. La **enmascarada** (en heterocigosis) es la reserva que aún no se expresa; la deriva y la purga la reducen. Una población con una historia de cuello de botella más fuerte debería tener más realizada y menos enmascarada.
+
+Con 7 individuos y un cromosoma, miren si las cajas se superponen: si se superponen mucho, la diferencia puede ser ruido. La comparación no está confundida por la cobertura, porque Santiago y Brasil tienen profundidades parecidas.
+
+</details>
+
+**2. En todas las poblaciones, la razón enmascarada es mayor que la realizada. ¿Por qué?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+Porque los alelos deletéreos son **raros**, y un alelo raro casi siempre aparece en heterocigosis. Con equilibrio de Hardy-Weinberg, si q es la frecuencia del alelo deletéreo:
+
+- probabilidad de ser homocigoto: **q²**
+- probabilidad de ser heterocigoto: **2pq** (p = 1 − q)
+
+Con q = 0,05: q² = 0,0025 y 2pq = 0,095. Un individuo tiene unas 38 veces más chance de portar el alelo en heterocigosis que en homocigosis. Por eso la mayor parte de la carga está enmascarada.
+
+</details>
+
+**3. Dentro de cada población, ¿la fracción de homocigotos dentro de ROH es mayor para las deletéreas que para las sinónimas, como esperábamos en el paso 11? Si es menor, piensen en dos explicaciones:**
   - **Purga:** los individuos con deletéreas homocigotas dentro de ROH tienen menor fitness y dejan menos descendencia, así que esas combinaciones se eliminan.
   - **El alelo alternativo no siempre es el derivado:** si el individuo de referencia llevaba la mutación nueva, el alelo "alternativo" es el ancestral y común, y se encuentra en homocigosis también fuera de los ROH.
-- ¿Qué pasa con el individuo que tenía un F_ROH muy alto en la Parte 1? ¿Se sale también aquí?
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+Si es mayor, calza con lo esperado: un alelo deletéreo raro casi solo puede estar en homocigosis si se heredó dos veces del mismo ancestro, es decir, dentro de un ROH (Szpiech et al. 2013).
+
+Si es menor o igual, las dos explicaciones de arriba son las principales, y se distinguen así: la purga es biología (necesita tiempo y deletéreas de efecto fuerte); el problema del alelo alternativo es metodológico y se corrige polarizando con un grupo externo. Hay una tercera, propia de estos datos: con 3–6× los genotipos son inciertos (sección 2), y eso agrega ruido a los dos tipos de variantes. Con un cromosoma y pocos individuos, una diferencia chica no permite concluir nada.
+
+</details>
+
+**4. ¿Qué pasa con el individuo que tenía un F_ROH muy alto en la Parte 1? ¿Se sale también aquí?**
+
+<details>
+<summary><b>Ver respuesta</b></summary>
+
+Si su F_ROH alto es endogamia real, debería tener también **más carga realizada**: más genoma en ROH significa más sitios donde un alelo deletéreo puede quedar en homocigosis. Si su F_ROH alto viene de un artefacto de cobertura, el patrón puede no repetirse, y su profundidad (sección 5) será distinta de la del resto. Que dos análisis independientes del mismo individuo coincidan es evidencia de que el patrón es real.
+
+</details>
 
 ### 14. Cuidados al interpretar
 
 - **El alelo alternativo no es necesariamente el derivado.** En un análisis real se polariza con un grupo externo (por ejemplo, *R. norvegicus*) para saber cuál alelo es la mutación nueva. Aquí usamos el alternativo como aproximación, y por eso comparamos razones entre individuos y no valores absolutos.
 - **SnpEff predice, no mide.** Un HIGH es una predicción a partir de la secuencia y de la anotación, no una medición de fitness. Si la anotación está mal, la predicción también.
-- **Baja cobertura:** los heterocigotos perdidos se leen como homocigotos e **inflan** la carga realizada, igual que inflan los ROH.
+- **Baja cobertura:** los heterocigotos perdidos se leen como homocigotos y pueden **inflar** la carga realizada; los heterocigotos agregados por el prior empujan en sentido contrario (sección 2). Comparen poblaciones con coberturas parecidas.
 - **Un solo cromosoma y pocos individuos:** con un cromosoma y 5 a 7 individuos por población, las diferencias pueden deberse a pocas regiones o a un individuo. No hacemos pruebas estadísticas aquí; con sus datos, usen el genoma completo.
 
 **Referencias:** Muller 1950 (*Am J Hum Genet*); Crow 1958 (*Hum Biol*); Ceballos et al. 2018 (*Nat Rev Genet*); Szpiech et al. 2013 (*AJHG*); Jensen-Seaman et al. 2004 (*Genome Res*); Bertorelle et al. 2022 (*Nat Rev Genet*); Narasimhan et al. 2016 (*Bioinformatics*, bcftools roh); Cingolani et al. 2012 (*Fly*, SnpEff).

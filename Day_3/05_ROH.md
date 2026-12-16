@@ -61,12 +61,16 @@ Es un **valor esperado**: la distribución real es muy amplia (un ROH de un ance
 
 ## 1. Configuración del entorno
 
-Primero solicitamos un nodo de cómputo (si no estamos ya en uno) y activamos el ambiente del curso:
+Primero solicitamos un nodo de cómputo (si no estamos ya en uno).
 
 ```bash
 # 1. Solicitar recursos (si ya tienen una sesión activa, salten este paso)
 srun -p mi100 --reservation=mi100_genom --pty --mem=2G -n 1 -c 1 --time=02:00:00 /bin/bash
+```
 
+Luego activamos el ambiente
+
+```bash
 # 2. Activar el ambiente del curso (ver 00_Ambiente_de_trabajo.md)
 module load miniconda3
 eval "$(conda shell.bash hook)"

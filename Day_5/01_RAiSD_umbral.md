@@ -48,6 +48,9 @@ Deberían ver:
 - `CDS_genes_chr9.bed`: coordenadas de las regiones codificantes y el nombre de su gen.
 - `popmap.txt`: población de cada individuo.
 
+> [!NOTE]
+> **Filtros de estos datos.** SNPs bialélicos, QUAL > 30, menos de 10 % de genotipos faltantes y profundidad total por sitio de hasta 2 veces la media (para sacar regiones duplicadas). **Sin** filtro de frecuencia (MAF), de Hardy-Weinberg ni poda por desequilibrio de ligamiento: las variantes raras, los desvíos de frecuencia y el LD son justamente las señales que buscan estos métodos. En el VCF de Santiago solo quedan los sitios que varían en Santiago (739.175). Son genomas a baja cobertura (3–4× en Santiago), con los genotipos llamados por bcftools: lo discutimos en el práctico de ROH (Día 3, sección 2).
+
 ## 1. RAiSD sobre los datos reales
 
 **¿Qué hace este programa?** A diferencia de otros métodos que buscan una sola señal, RAiSD calcula un estadístico compuesto (μ) que busca la "tormenta perfecta" de un barrido selectivo (*selective sweep*):
@@ -93,8 +96,8 @@ head -4 RAiSD_Report.SANTIAGO
 > [!NOTE]
 > ```text
 > // NC_046162.1
-> 52290   6.242e+00
-> 52726   6.401e+00
+> 51521   2.615e+01
+> 51884   2.596e+01
 > ```
 
 La primera línea dice el cromosoma; después, cada línea es una **posición** y su **μ**.
@@ -185,8 +188,8 @@ python $S/umbral_neutral.py simular $BEST 1 sims_prueba
 
 > [!NOTE]
 > ```text
-> Modelo BOT1 (diploides): NCUR=988,950  NBOT=19,885  NANC=215,139  TBOT=15427 gen  TEND=15460 gen  mu=2.96e-09
->   réplica 1/1: 16,581 SNPs
+> Modelo BOT1 (diploides): NCUR=1,099,810  NBOT=15,111  NANC=216,564  TBOT=16465 gen  TEND=16482 gen  mu=2.96e-09
+>   réplica 1/1: 17,033 SNPs
 > ```
 
 (Sus números pueden ser otros: son sus parámetros.)
@@ -228,7 +231,7 @@ cd ~/Day05_Seleccion/Resultados
 
 `awk '!/^\/\// && n++ < 3'` se salta las líneas que empiezan con `//` e imprime solo las tres primeras.
 
-**Paso 4: comparar.** El μ más alto de esta región **neutral**, ¿es mayor o menor que el μ mínimo del top 1% de los datos reales (`echo $TOP1`)? En la prueba del taller, la réplica neutral llegó a μ = 8,6 y el top 1% real empezaba en 14,0.
+**Paso 4: comparar.** El μ más alto de esta región **neutral**, ¿es mayor o menor que el μ mínimo del top 1% de los datos reales (`echo $TOP1`)? En la prueba del taller, la réplica neutral llegó a μ = 7,5 y el top 1% real empezaba en 12,1.
 
 ¿Quiere decir que el top 1% real es selección? Todavía no, por dos razones:
 1. **Una réplica es una sola muestra del azar.** Otra región neutral podría llegar más alto. Por eso en la sección 2.3 simulamos 50.
@@ -305,12 +308,12 @@ En la prueba del taller salió algo así:
 
 > [!NOTE]
 > ```text
-> Top 1% empírico:  μ >= 14,01  -> 4.192 posiciones
-> P99 neutral:      μ >= 5,01   -> 24.492 de 419.294 posiciones (esperado: 1%)
-> Estricto (P95):   μ >= 11,40  -> 48 de 49 ventanas de 2 Mb (esperadas sin selección: 2,5)
+> Top 1% empírico:  μ >= 12,05  -> 5.490 posiciones
+> P99 neutral:      μ >= 4,91   -> 46.374 de 549.081 posiciones (esperado: 1%)
+> Estricto (P95):   μ >= 11,94  -> 49 de 49 ventanas de 2 Mb (esperadas sin selección: 2,5)
 > ```
 
-**Casi todo el cromosoma supera el umbral.** Un 6% de las posiciones supera el P99 (en vez de 1%), y 48 de 49 regiones de 2 Mb superan el umbral estricto (en vez de 2 o 3). ¿Hay selección en todo el cromosoma? Es muy poco probable. Lo más razonable es que **la simulación no se parece a los datos** en algo importante. Antes de creerle a un umbral, hay que averiguar en qué.
+**Todo el cromosoma supera el umbral.** Un 8% de las posiciones supera el P99 (en vez de 1%), y las 49 regiones de 2 Mb superan el umbral estricto (en vez de 2 o 3). ¿Hay selección en todo el cromosoma? Es muy poco probable. Lo más razonable es que **la simulación no se parece a los datos** en algo importante. Antes de creerle a un umbral, hay que averiguar en qué.
 
 ### 2.5 ¿Por qué la simulación no se parece a los datos?
 
@@ -323,7 +326,7 @@ echo "Real:     $(( REAL * 2 / 96 )) SNPs por cada 2 Mb (aprox.)"
 echo "Simulado: $(grep -vc '^#' sims/neutral_001.vcf) SNPs en 2 Mb"
 ```
 
-En la prueba del taller, la simulación tenía ~16.600 SNPs por cada 2 Mb y los datos ~11.600. ¿Es esa la explicación? Probamos bajar la μ de la simulación para igualar la densidad (el script lo permite con un quinto argumento: `simular $BEST 50 sims_cal 2.06e-9`), y el umbral **bajó** en vez de subir: siguieron 48 de 49 ventanas sobre él. La cantidad de SNPs no es el problema.
+En la prueba del taller, la simulación tenía ~17.000 SNPs por cada 2 Mb y los datos ~15.400: una diferencia de solo 10%. Con una densidad tan parecida, la cantidad de SNPs no puede explicar que **todo** el cromosoma supere el umbral. (Si quieren probarlo, el script permite cambiar la μ de la simulación con un quinto argumento, por ejemplo `simular $BEST 50 sims_cal 2.67e-9`, que iguala la densidad.)
 
 **Segunda sospecha: cómo están repartidos los SNPs.** RAiSD usa ventanas de 50 SNPs, y uno de sus tres componentes (la variación) crece con el **ancho físico** de la ventana. Comparemos el ancho de las ventanas de 50 SNPs en los datos y en la simulación:
 
@@ -338,11 +341,11 @@ echo -n "Simulado: "; for f in sims/neutral_*.vcf; do ancho $f; done | resumen
 
 > [!NOTE]
 > ```text
-> Real:     mediana 4423 | p99 47046 | máximo 245198
-> Simulado: mediana 5632 | p99 9111 | máximo 13037
+> Real:     mediana 3813 | p99 30834 | máximo 90268
+> Simulado: mediana 5592 | p99 8969 | máximo 12595
 > ```
 
-Los datos reales son **más densos** en la mayor parte del cromosoma (mediana de 4,4 kb), pero tienen una cola larga de ventanas enormes: SNPs agrupados y separados por tramos con muy pocos SNPs. En la simulación la densidad es pareja y la ventana más ancha mide 13 kb.
+Los datos reales son **más densos** en la mayor parte del cromosoma (mediana de 3,8 kb), pero tienen una cola larga de ventanas enormes, de hasta 90 kb: SNPs agrupados y separados por tramos con muy pocos SNPs. En la simulación la densidad es pareja y la ventana más ancha mide 12,6 kb.
 
 **¿Los picos de RAiSD están en esos tramos?** RAiSD puede reportar sus tres componentes por separado con la opción `-R`:
 
@@ -354,17 +357,17 @@ RAiSD -n SANT_R -I santiago_chr9.vcf -R -f > /dev/null
 awk '!/^\/\// {print $1, $3-$2, $4, $5, $6, $7}' RAiSD_Report.SANT_R | sort -k6,6gr | awk 'n++ < 10'
 ```
 
-En la prueba del taller, las ventanas de los 10 picos más altos medían **entre 71 y 270 kb**, de 10 a 40 veces la ventana típica (~6 kb), y el componente de variación era de 10 a 40 veces el típico.
+En la prueba del taller, las ventanas de los 10 picos más altos medían **entre 22 y 62 kb**: de 6 a 16 veces la ventana típica de los datos (~3,8 kb), y todas más anchas que la ventana más ancha de cualquier simulación (12,6 kb). Los picos de RAiSD están justo en los tramos con pocos SNPs.
 
 **¿Tramo sin datos o tramo sin diversidad?** Un tramo con pocos SNPs puede ser dos cosas muy distintas:
 1. **Un hueco técnico:** la región se filtró (repeticiones, mala mapeabilidad, baja cobertura). No hay SNPs porque **no hay datos**.
 2. **Diversidad baja real:** la región tiene datos, pero casi todos los sitios son monomórficos. Eso sí es compatible con un barrido.
 
-Uno de los picos más altos está en 9,9 Mb, dentro de los primeros 20 Mb, donde tenemos el VCF con **todos los sitios** (también los invariantes). Comparémoslo con una región de control del mismo tamaño:
+Tomemos un pico dentro de los primeros 20 Mb, donde tenemos el VCF con **todos los sitios** (también los invariantes). En 9,9 Mb hay una posición que supera el umbral estricto (μ = 13,4) con una ventana de 33 kb, nueve veces la típica. Comparemos esa región con una región de control del mismo tamaño:
 
 ```bash
 cd ~/Day05_Seleccion/Resultados
-REG=NC_046162.1:9866000-9934000          # la ventana del pico de 9,9 Mb (~68 kb)
+REG=NC_046162.1:9866000-9934000          # la región del pico de 9,9 Mb (68 kb)
 CTRL=NC_046162.1:12000000-12068000       # una región de control del mismo tamaño
 
 for r in $REG $CTRL; do
@@ -385,15 +388,17 @@ done
 > ```text
 > NC_046162.1:9866000-9934000  sitios con datos: 64433 de 68000
 > NC_046162.1:12000000-12068000  sitios con datos: 67220 de 68000
-> santiago        pico: 75        control: 332
-> brasil          pico: 73        control: 192
-> argentina       pico: 90        control: 644
-> madrededios     pico: 39        control: 293
+> santiago        pico: 141       control: 440
+> brasil          pico: 141       control: 240
+> argentina       pico: 136       control: 812
+> madrededios     pico: 86        control: 335
 > ```
 
 La región **tiene datos** (95% de los sitios), pero tiene **pocos SNPs en todas las poblaciones**, no solo en Santiago. Argentina y Madre de Dios tienen incluso menos diversidad relativa que Santiago. Si fuera un barrido reciente en Santiago, por la invasión, el valle debería ser propio de Santiago.
 
 **Conclusión:** el genoma real tiene regiones con mucha menos diversidad que el promedio, en todas las poblaciones. Puede deberse a baja mutación o recombinación, a selección de fondo (la eliminación constante de mutaciones deletéreas reduce la diversidad de los sitios ligados), o a barridos antiguos, anteriores a la separación de las poblaciones. La simulación neutral reparte la diversidad de forma pareja y no tiene esas regiones, así que el umbral queda demasiado bajo. Para que el umbral funcionara, la simulación tendría que incluir esa heterogeneidad, por ejemplo con un mapa de recombinación real.
+
+> **Un contraejemplo para mirar:** no todos los picos vienen de ventanas anchas. El pico más alto de los primeros 20 Mb, en 0,79 Mb (μ = 63,6), tiene una ventana de 10,7 kb, dentro del rango de las simulaciones. Ese tipo de pico, alto y con una ventana normal, es el que merece una segunda mirada.
 
 > **La lección:** un umbral neutral solo vale si la simulación se parece a los datos, y hay que comprobarlo antes de creerle. "Más extremo que mi simulación neutral" significa "más extremo que **este** modelo neutral".
 

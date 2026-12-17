@@ -185,23 +185,3 @@ dev.off()
   ```bash
   scp -P 4603 studentXX@leftraru.nlhpc.cl:~/day04/treemix/*.png ./
   ```
-
-## 5. Interpretación y discusión en clase
-
-Observa atentamente tus gráficos y discute con tus compañeros:
-
-1. **Topología y relaciones evolutivas:**
-
-   ¿Coinciden las agrupaciones obtenidas en el árbol (por ejemplo, el clado de especies perennifolias *N. betuloides*, *N. dombeyi* y *N. nitida* frente a las caducifolias *N. pumilio* y *N. antarctica*) con la taxonomía y distribución ecológica del subgénero *Nothofagus*?
-
-2. **Dirección e intensidad del flujo génico ($w$):**
-
-   En `arbol_practico_m1.png`, ¿entre qué taxones o ramas ancestrales aparece la flecha de migración? ¿Qué porcentaje de ancestría introgresada indica el color de la flecha según la escala de *Migration weight* ($w$)?
-
-3. **Evaluación de ajuste mediante residuos:**
-
-   En `residuos_practico_m1.png`, los valores positivos (tonos oscuros/rojos) indican pares de poblaciones más emparentadas en los datos reales de lo que predice el árbol, mientras que los valores negativos indican menor parentesco del esperado. ¿Quedan pares con residuos altos tras añadir $m = 1$, o el modelo explica adecuadamente la covarianza entre especies?
-
-4. **Rol del remuestreo *bootstrap* en OptM:**
-
-   ¿Por qué es indispensable incluir `-bootstrap` al generar las réplicas para OptM en conjuntos de datos pequeños? ¿Qué ocurriría con el cálculo de $\Delta m = \frac{\text{Mean}(|L''(m)|)}{\text{SD}(L(m))}$ si todas las réplicas convergieran exactamente al mismo valor de verosimilitud?

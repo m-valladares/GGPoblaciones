@@ -1,6 +1,6 @@
 # Práctico: Inferencia de Historia Demográfica con PSMC (*Pairwise Sequentially Markovian Coalescent*)
 
-> **Actividad detectivesca (a ciegas):**  
+> **Actividad:**  
 > En este práctico trabajarás con dos genomas diploides reales de árboles del género ***Nothofagus*** —llamados `spA` y `spB`— pertenecientes a **dos subgéneros distintos** (*Nothofagus* y *Lophozonia*). **No se revelará cuál es cuál** hasta el final de la clase: primero reconstruirás sus curvas de tamaño efectivo poblacional ($N_e$) a través del tiempo y luego discutiremos qué historia biogeográfica y climática explica cada trayectoria.
 
 ---
@@ -194,7 +194,7 @@ $$\arg\max_{\theta, \rho, \lambda} \; p(\mathbf{Y} \mid \theta, \rho, \lambda)$$
 
 ### Escalamiento a años reales (`psmc_plot.pl`)
 El algoritmo trabaja en unidades matemáticas relativas. Para pasar a unidades biológicas usamos:
-* **`-u 1.5e-8`**: Tasa de mutación por sitio por generación ($\mu$).
+* **`-u 2.09e-8`**: Tasa de mutación por sitio por generación ($\mu$).
 * **`-g 25`**: Tiempo generacional en años ($g$).
 
 *(Cambiar `u` o `g` desplaza y estira la curva en los ejes, pero **nunca** cambia su forma relativa).*
@@ -216,18 +216,3 @@ cat psmc_*.out
   ```bash
   scp -P 4603 studentXX@leftraru.nlhpc.cl:~/day03/psmc/comparacion_AB.png ./
   ```
-
----
-
-## 5. Preguntas para la discusión en clase
-
-Observa atentamente tu gráfico **`comparacion_AB.png`** (recuerda que el **tiempo hacia el pasado aumenta hacia la derecha** en escala logarítmica) y discute con tus compañeros:
-
-1. **Tendencia demográfica (de derecha a izquierda, del pasado al presente):**  
-   ¿En qué momento aproximado (en miles o cientos de miles de años) comienzan a divergir o cambiar drásticamente las curvas de `Especie A` y `Especie B`? ¿Cómo se relacionan esos cambios con los ciclos glaciares del **Pleistoceno**?
-2. **Cuellos de botella vs. expansión:**  
-   ¿Cuál de las dos especies mantiene un tamaño efectivo poblacional ($N_e$) más grande o más estable? ¿Cuál muestra una caída más pronunciada hacia el pasado reciente?
-3. **Resolución y límites de PSMC:**  
-   ¿Por qué los extremos de las curvas (tanto el pasado muy reciente $<10\text{--}20\text{ ka}$ como el pasado muy antiguo) deben interpretarse con cautela? *(Pista: piensa en cuántos eventos de coalescencia ocurren en cada extremo y en el ejemplo clásico del oso polar antiguo "Bruno").*
-4. **Identificación a ciegas (*Nothofagus* vs. *Lophozonia*):**  
-   Antes de revelar la respuesta: ¿qué características ecológicas (distribución latitudinal, tolerancia al frío, refugios glaciares costeros vs. andinos) esperarías que diferenciaran al subgénero *Nothofagus* del subgénero *Lophozonia*? ¿Cuál crees que es `Especie A` y cuál es `Especie B`?

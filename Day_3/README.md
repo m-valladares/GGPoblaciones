@@ -19,6 +19,7 @@ La lógica del día es: **mirar los datos → decidir filtros → calcular → i
 | 03 | `03a_Diversidad_genetica.md` | Clúster | Ho, He, F<sub>IS</sub> y π por población (π por sitio con pixy) |
 | 03 | `03b_Diversidad_Genetica_Orestias.R` | RStudio | Gráficos y tablas de diversidad |
 | 04 | `04a_Estructura_genetica.md` | Clúster | F<sub>ST</sub>, d<sub>XY</sub> (pixy), PCA y ADMIXTURE |
+| 04 | `04_estructura.sbatch` | Clúster (`sbatch`) | Corre toda la guía 04 en un solo trabajo: F<sub>ST</sub>, PCA, ADMIXTURE y los gráficos de 04b, 04c y 04d |
 | 04 | `04b_FST_Orestias.R` | RStudio | F<sub>ST</sub> y d<sub>XY</sub> entre pares de especies (divergencia antigua vs. reciente) |
 | 04 | `04c_PCA_Orestias.R` | RStudio | PCA |
 | 04 | `04d_Admixture_Orestias.R` | RStudio | CV error y barplots de ancestría |

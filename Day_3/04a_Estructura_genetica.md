@@ -16,6 +16,60 @@ Las cuatro especies viven en el Altiplano: Ascotán y Carcote en salares, y Lauc
 
 ---
 
+## 0. Lanzar todo el análisis con `sbatch` (hazlo primero)
+
+En esta guía no correremos los comandos uno por uno en una sesión `srun`. Mandaremos **un solo trabajo** a la cola del clúster con `sbatch`, que corre todo de una vez: F<sub>ST</sub>, PCA, ADMIXTURE y los gráficos de R. Mientras corre (unos minutos), revisaremos juntos qué hace cada paso. Al terminar, solo hay que descargar los resultados.
+
+> **¿`srun` o `sbatch`?** Con `srun` pides un nodo y trabajas en él "en vivo": si se corta internet o cierras VS Code, el trabajo se pierde. Con `sbatch` le entregas al clúster un *script* con todas las instrucciones; el trabajo espera su turno en la cola, corre solo aunque cierres la sesión y deja todo lo que imprime en un archivo `.out`. Es la forma normal de correr análisis largos en una tesis.
+
+**1. Copia el script y mándalo a la cola.** Esto se corre en el nodo de acceso (no necesitas `srun`):
+
+```bash
+cd ~/Day03/Resultados_Estudiante
+cp /home/courses/student29/Day03/scripts_R/04_estructura.sbatch .
+sbatch 04_estructura.sbatch
+```
+
+El clúster responde `Submitted batch job 123456`. Ese número es el identificador de tu trabajo.
+
+**2. Revisa el estado del trabajo:**
+
+```bash
+sacct -j 123456 --format=JobID,JobName,State,Elapsed     # cambia 123456 por tu número
+tail -f estructura_123456.out                            # Ctrl+C para dejar de mirar
+```
+
+`State` pasa de `PENDING` (en la cola) a `RUNNING` y luego a `COMPLETED`. Si dice `FAILED`, mira el final del `.out`: ahí está el mensaje de error.
+
+**3. ¿Qué hace el script?** Ábrelo en VS Code (`04_estructura.sbatch`). Tiene las mismas partes que las secciones 1 a 3 de esta guía:
+
+| Parte del script | Qué hace | Sección de esta guía |
+|---|---|---|
+| Líneas `#SBATCH` | Piden los recursos: partición, 2 CPUs, 4 GB de memoria, máximo 1 hora, y el nombre del archivo `.out` | — |
+| `set -euo pipefail` | Detiene el script en el primer error, en vez de seguir con archivos incompletos | — |
+| 0. Revisar las entradas | Si te falta algún archivo de la guía 02 o 03, usa la copia del equipo docente y lo avisa en el `.out` | — |
+| Programas | Activa `filt_vcf` (VCFtools) y carga los módulos de PLINK 2 y ADMIXTURE | `00_configuracion_cluster.md` |
+| 1. F<sub>ST</sub> | VCFtools con `--weir-fst-pop` para los dos pares de especies | 1 |
+| 2. PCA | PLINK 2 con `--pca 59` | 2 |
+| 3. ADMIXTURE | Formato binario de PLINK, truco de los scaffolds y K = 2 a 5 con 3 semillas | 3.1 a 3.3 |
+| 4. Gráficos en R | Arma la carpeta `descarga_04/`, activa un ambiente con R y corre `04b`, `04c` y `04d` adentro | Descargar los resultados |
+| 5. Resumen | Escribe en el `.out` el F<sub>ST</sub> global, el % de varianza de los PCs y el CV error | Tablas "Anota tus resultados" |
+
+> **Desde aquí, no corras los bloques de código de las secciones 1 a 3:** ya los corrió el trabajo. Léelos para entender cada paso. Los números para completar las tablas están al final de tu `estructura_<número>.out`. Los comandos `grep` y `awk` que solo leen resultados sí puedes correrlos.
+
+<details>
+<summary><b>Si tu trabajo falló o no alcanzaste a mandarlo</b></summary>
+
+Copia los resultados que dejó listos el equipo docente y sigue con la descarga:
+
+```bash
+cp -r /home/courses/student29/Day03/Resultados_Estudiante/descarga_04 ~/Day03/Resultados_Estudiante/
+```
+
+</details>
+
+---
+
 ## 1. F<sub>ST</sub> entre pares de especies
 
 El F<sub>ST</sub> mide qué proporción de la variación genética total se debe a diferencias entre grupos (aquí, entre las dos especies de cada par). Un valor de 0 indica que se comportan como una sola población panmíctica; un valor de 1 indica que están fijadas para alelos distintos.
@@ -293,6 +347,31 @@ El método de Evanno se basa en la tasa de cambio de la verosimilitud ln P(D) en
 ---
 
 ## Descargar los resultados
+
+### Si usaste el `sbatch` (recomendado)
+
+Todo lo que necesitas quedó en una sola carpeta, `descarga_04/`, ordenada igual que tu `Day03_local`: `datos/` (los resultados del clúster) y `figuras/04_estructura/` (los gráficos ya hechos en R). Descarga **la carpeta completa** y copia su contenido dentro de `Day03_local`:
+
+- **Con VS Code:** clic derecho sobre `descarga_04` → **Download...** → elige `Day03_local`. Luego mueve `datos/04_estructura` y `figuras/04_estructura` a las carpetas del mismo nombre de `Day03_local`.
+- **Con la terminal**, abierta dentro de `Day03_local` (cambia las dos `studentXX`):
+
+*Windows (PowerShell):*
+
+```powershell
+scp -P 4603 -r "studentXX@leftraru1.nlhpc.cl:/home/courses/studentXX/Day03/Resultados_Estudiante/descarga_04/*" .
+```
+
+*Mac, Linux o WSL:*
+
+```bash
+rsync -av -e "ssh -p 4603" studentXX@leftraru1.nlhpc.cl:/home/courses/studentXX/Day03/Resultados_Estudiante/descarga_04/ ./
+```
+
+Abre las figuras de `figuras/04_estructura/` y responde las preguntas de cada script. Si quieres modificar un gráfico (por ejemplo, otro *K* en ADMIXTURE), corre el script en RStudio: los datos ya están en `datos/04_estructura/`.
+
+> Si el `.out` dice `No encontré R en el clúster` o algún script de R falló, la carpeta `descarga_04/datos/` igual quedó completa: descárgala y corre los scripts en RStudio, como en las guías anteriores.
+
+### Si corriste los comandos uno por uno
 
 Descarga con VS Code (clic derecho → **Download...**; ver la sección 5 de `00_configuracion_cluster.md`) a la carpeta `Day03_local\datos\04_estructura` de tu computador:
 

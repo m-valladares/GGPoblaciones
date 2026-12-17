@@ -234,6 +234,25 @@ Al terminar, verás dos archivos clave:
 
 ## 3. ADMIXTURE
 
+### ¿Cómo funciona ADMIXTURE?
+
+**El modelo.** ADMIXTURE supone que cada individuo desciende, en distintas proporciones, de *K* poblaciones ancestrales, y que cada una de ellas tiene sus propias frecuencias alélicas. Busca dos matrices que expliquen juntas la matriz de genotipos observados (**G**, individuos × SNPs):
+
+- **Q** (individuos × *K*): la **ancestría** de cada individuo, es decir, qué proporción de su genoma viene de cada componente. Es lo que se grafica en los barplots.
+- **P** (*K* × SNPs): la **frecuencia alélica** de cada SNP en cada componente ancestral.
+
+Para el individuo *i* y el SNP *j*, la frecuencia esperada del alelo es f<sub>ij</sub> = Σ<sub>k</sub> q<sub>ik</sub> p<sub>kj</sub>, y su genotipo (0, 1 o 2 copias del alelo) sigue una distribución binomial(2, f<sub>ij</sub>). Es el mismo modelo que usa STRUCTURE.
+
+**Tipo de análisis: máxima verosimilitud.** ADMIXTURE busca los valores de Q y P que hacen **más probables los genotipos observados** (la mayor log-verosimilitud), con un algoritmo de optimización rápido. STRUCTURE, en cambio, es bayesiano y recorre las soluciones con MCMC; por eso ADMIXTURE es mucho más rápido con miles de SNPs (Alexander et al. 2009).
+
+**K no se estima: lo fija el usuario.** Por eso se corre el análisis para varios valores de *K* (aquí, de 2 a 5) y después se comparan.
+
+**¿Qué es una semilla?** El algoritmo parte de valores **al azar** de Q y P, y desde ahí va mejorando la solución hasta que ya no puede subir más la verosimilitud. La semilla (opción `-s`) fija ese punto de partida al azar, para que la corrida se pueda repetir. El problema es que la superficie de verosimilitud puede tener varios "picos": según dónde parta, una corrida puede quedar atrapada en un **óptimo local** (un pico más bajo que el mejor). Por eso cada *K* se corre con varias semillas y, para cada *K*, se usa la corrida de **mayor log-verosimilitud**.
+
+**¿Cómo se elige K? El CV error.** Con `--cv`, ADMIXTURE hace una **validación cruzada** (*cross-validation*): divide los genotipos en 5 grupos, oculta uno, ajusta el modelo con el resto, predice los genotipos ocultos y mide cuánto se equivoca; repite con cada grupo y promedia. Ese promedio es el **CV error**. Se elige el *K* con menor error, junto con el PCA, F<sub>ST</sub> y la biología de las especies. No se elige por verosimilitud, porque un *K* mayor casi siempre la aumenta aunque esté sobreajustando (Alexander y Lange 2011).
+
+> **Referencias.** Alexander, D. H., Novembre, J. y Lange, K. (2009). Fast model-based estimation of ancestry in unrelated individuals. *Genome Research*, 19, 1655–1664. https://doi.org/10.1101/gr.094052.109 · Alexander, D. H. y Lange, K. (2011). Enhancements to the ADMIXTURE algorithm for individual ancestry estimation. *BMC Bioinformatics*, 12, 246. https://doi.org/10.1186/1471-2105-12-246
+
 ### 3.1. Convertir el VCF a formato binario de PLINK
 
 ADMIXTURE lee archivos binarios de PLINK (`.bed`, `.bim`, `.fam`):
@@ -471,7 +490,20 @@ El gráfico de F<sub>ST</sub> por sitio muestra cómo se distribuye la diferenci
 **4. Divergencia antigua vs. reciente: F<sub>ST</sub> y d<sub>XY</sub>.**
 - ¿Qué par de especies tiene mayor F<sub>ST</sub>? ¿Y mayor d<sub>XY</sub>? ¿Coinciden?
 - Compara la razón entre los F<sub>ST</sub> de ambos pares con la razón entre sus d<sub>XY</sub>. Si el F<sub>ST</sub> del par antiguo es mucho mayor pero su d<sub>XY</sub> es solo un poco mayor, ¿qué papel juega la diversidad dentro de cada especie (π)? Revisa los π de la guía 03.
+- Compara el d<sub>XY</sub> de cada par con la π de sus dos especies (guía 03). ¿En qué par las diferencias **entre** especies son apenas mayores que las diferencias **dentro** de cada especie? ¿Qué te dice eso sobre cuánto de la divergencia ya existía en el ancestro común y cuánto se acumuló después de la separación?
 - Con F<sub>ST</sub>, d<sub>XY</sub>, PCA y ADMIXTURE juntos, ¿qué par de especies se separó hace más tiempo? ¿Es coherente con la historia geológica de cada sistema?
+
+**5. Para interpretar F<sub>ST</sub>, d<sub>XY</sub> y π región por región (en un escaneo genómico).**
+F<sub>ST</sub> es relativo y d<sub>XY</sub> es absoluto, así que distintos procesos dejan combinaciones distintas. Comparando una región con el resto del genoma:
+
+| Patrón en una región | Explicaciones posibles |
+|---|---|
+| F<sub>ST</sub> alto y d<sub>XY</sub> alto | Barrera al flujo génico (selección divergente con flujo génico en el resto del genoma), o haplotipos ancestrales que cada población fijó distinto |
+| F<sub>ST</sub> alto, d<sub>XY</sub> normal o bajo, π bajo | Selección ligada que reduce la diversidad (selección de fondo o barridos selectivos), sin barrera al flujo génico |
+| F<sub>ST</sub> normal o bajo, d<sub>XY</sub> alto, π alto | Selección balanceadora todavía activa en ambas poblaciones, o estructura en la población ancestral |
+| d<sub>XY</sub> bajo | Barrido selectivo en la población ancestral o introgresión reciente |
+
+Ningún estadístico basta solo: conviene combinarlos con la tasa de recombinación, la densidad de genes, estimaciones de flujo génico y la función de los genes de cada región (Cruickshank y Hahn 2014, *Molecular Ecology*, https://doi.org/10.1111/mec.12796).
 
 
 ---

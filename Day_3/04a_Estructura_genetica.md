@@ -52,7 +52,7 @@ tail -f estructura_123456.out                            # Ctrl+C para dejar de 
 | 1. F<sub>ST</sub> | VCFtools con `--weir-fst-pop` para los dos pares de especies | 1 |
 | 2. PCA | PLINK 2 con `--pca 59` | 2 |
 | 3. ADMIXTURE | Formato binario de PLINK, truco de los scaffolds y K = 2 a 5 con 3 semillas | 3.1 a 3.3 |
-| 4. Gráficos en R | Arma la carpeta `descarga_04/`, activa un ambiente con R y corre `04b`, `04c` y `04d` adentro | Descargar los resultados |
+| 4. Gráficos en R | Arma la carpeta `descarga_04/`, activa el ambiente `r_taller` (R + tidyverse) y corre `04b`, `04c` y `04d` adentro. El ambiente está instalado en la cuenta del equipo docente y se activa por su ruta completa (`conda activate /home/courses/student29/.conda/envs/r_taller`), así que no tienes que instalar nada | Descargar los resultados |
 | 5. Resumen | Escribe en el `.out` el F<sub>ST</sub> global, el % de varianza de los PCs y el CV error | Tablas "Anota tus resultados" |
 
 > **Desde aquí, no corras los bloques de código de las secciones 1 a 3:** ya los corrió el trabajo. Léelos para entender cada paso. Los números para completar las tablas están al final de tu `estructura_<número>.out`. Los comandos `grep` y `awk` que solo leen resultados sí puedes correrlos.

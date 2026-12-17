@@ -195,7 +195,7 @@ $$\arg\max_{\theta, \rho, \lambda} \; p(\mathbf{Y} \mid \theta, \rho, \lambda)$$
 
 ### Escalamiento a años reales (`psmc_plot.pl`)
 El algoritmo trabaja en unidades matemáticas relativas. Para pasar a unidades biológicas usamos:
-* **`-u 2.09e-8`**: Tasa de mutación por sitio por generación ($\mu$).
+* **`-u 1.5e-8`**: Tasa de mutación por sitio por generación ($\mu$).
 * **`-g 25`**: Tiempo generacional en años ($g$).
 
 *(Cambiar `u` o `g` desplaza y estira la curva en los ejes, pero **nunca** cambia su forma relativa).*

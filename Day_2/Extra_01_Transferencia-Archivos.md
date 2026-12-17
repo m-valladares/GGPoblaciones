@@ -1,9 +1,10 @@
-# Extras: revisar sus trabajos en el clúster y transferir archivos
+# Extras: trabajos en el clúster, transferencia de archivos y VS Code
 
-Esta guía reúne dos cosas que les servirán durante todo el curso (y después):
+Esta guía reúne tres cosas que les servirán durante todo el curso (y después):
 
 - **Parte A:** cómo ver qué trabajos tienen corriendo en el clúster y cómo cancelarlos.
 - **Parte B:** cómo copiar archivos entre su computador y el clúster con `cp`, `scp` y `rsync`.
+- **Parte C:** qué hacer si VS Code se queda "pegado" al conectarse al clúster: cómo borrar su instalación en el clúster para que se reinstale limpia.
 
 ---
 
@@ -348,3 +349,72 @@ rsync -avhn ...
 - **Ruta absoluta**: ruta que empieza en `/` (por ejemplo, `/home/courses/student25/Day02`); funciona desde cualquier carpeta.
 - **Origen / destino**: en `cp`, `scp` y `rsync`, siempre se escribe primero **de dónde** y después **hacia dónde**.
 - **Dry run** (`-n`): ejecución de prueba que muestra lo que haría el comando, sin hacerlo.
+
+---
+
+# Parte C. VS Code no se conecta al clúster: reinstalar el servidor remoto
+
+## C.1 ¿Qué es lo que se rompe?
+
+Cuando VS Code se conecta al clúster con la extensión **Remote-SSH**, instala en su cuenta un pequeño programa, el **servidor de VS Code**, en la carpeta oculta `~/.vscode-server` (dentro de `/home/courses/SU_USUARIO/`). Ese servidor es el que abre las terminales, muestra los archivos y ejecuta las extensiones del lado del clúster.
+
+Si la conexión se corta mientras se instala o actualiza (WiFi inestable, computador suspendido, varias ventanas conectándose a la vez), esa carpeta puede quedar **incompleta o corrupta**. Los síntomas típicos son:
+
+- VS Code se queda en un loop de "Setting up SSH Host…" o "Opening Remote…" y nunca termina de conectar.
+- Aparecen errores como `Could not establish connection`, `XHR failed`, `Server did not start successfully` o `The VS Code Server failed to start`.
+- Se conecta, pero la terminal o el explorador de archivos no cargan.
+
+En la mayoría de los casos, la solución es **borrar la carpeta `~/.vscode-server` y dejar que VS Code la vuelva a instalar**. No se pierde ningún archivo de trabajo: esa carpeta solo contiene el programa de VS Code y sus extensiones del lado remoto. Sus datos, scripts y resultados (`Day02`, `Day04`, etc.) no se tocan.
+
+## C.2 Primera opción: desde el mismo VS Code
+
+Si VS Code todavía responde (aunque no logre conectar), prueben esto antes de usar la terminal:
+
+1. Abran la paleta de comandos: `Ctrl + Shift + P` (Windows/Linux) o `Cmd + Shift + P` (macOS).
+2. Escriban y ejecuten **`Remote-SSH: Kill VS Code Server on Host...`** y elijan el clúster. Esto detiene los procesos que quedaron colgados.
+3. Si sigue sin conectar, ejecuten **`Remote-SSH: Uninstall VS Code Server from Host...`**, que borra la instalación remota.
+4. Conéctense de nuevo: VS Code reinstala el servidor automáticamente.
+
+## C.3 Segunda opción: borrarlo desde la terminal
+
+Si VS Code no responde o la opción anterior no funcionó:
+
+**1. Cierren VS Code por completo** en su computador (todas las ventanas). Si queda abierto, intentará reconectarse mientras borran la carpeta.
+
+**2. Conéctense al clúster desde una terminal normal** (Terminal en macOS/Linux, PowerShell en Windows), **no** desde VS Code:
+
+```bash
+ssh -p 4603 SU_USUARIO@leftraru.nlhpc.cl
+```
+
+**3. Detengan los procesos de VS Code que hayan quedado corriendo** en el nodo login:
+
+```bash
+hostname
+ps -u $USER -o pid,cmd | grep -i vscode | grep -v grep
+pkill -u $USER -f vscode-server
+```
+
+`ps` muestra si hay procesos de VS Code; `pkill` los termina (solo los suyos, nunca los de otras personas). El clúster tiene más de un nodo login (`leftraru1`, `leftraru2`…): si VS Code se había conectado a uno distinto del que les tocó ahora, puede que `ps` no muestre nada. No es grave: el paso siguiente igual soluciona el problema.
+
+**4. Revisen cuánto ocupa la carpeta y bórrenla:**
+
+```bash
+du -sh ~/.vscode-server
+rm -rf ~/.vscode-server
+ls -a ~ | grep vscode
+```
+
+Si el último comando no muestra nada, la carpeta se borró. Ojo: `rm -rf` borra sin preguntar y sin papelera. Escriban la ruta **exactamente** como aparece arriba (con el punto: `~/.vscode-server`).
+
+**5. Salgan del clúster** con `exit`.
+
+**6. Abran VS Code y conéctense de nuevo** con Remote-SSH, como lo hicimos el primer día. La primera conexión tarda uno o dos minutos, porque VS Code descarga e instala otra vez su servidor. Si usaban extensiones en el clúster (por ejemplo, la de Python o la de R), deberán volver a instalarlas desde el panel de extensiones, en la sección del clúster ("SSH: leftraru…").
+
+## C.4 Recomendaciones para que no vuelva a pasar
+
+- **Una sola ventana de VS Code conectada al clúster.** Cada ventana abre sus propias conexiones; varias ventanas a la vez se estorban durante la instalación y aumentan el riesgo de que el clúster bloquee la conexión.
+- **No cierren el computador ni cambien de red** mientras VS Code dice "Setting up SSH Host…" (la instalación del servidor).
+- **Cierren VS Code cuando no lo usen.** Deja procesos corriendo en el nodo login aunque no estén escribiendo nada.
+- **Si en una clase a muchas personas les falla a la vez, reconéctense por turnos**, no todos al mismo tiempo: muchas instalaciones simultáneas desde la misma red pueden hacer que el NLHPC bloquee temporalmente la IP de la sala.
+- **Si nada de esto funciona**, sigan trabajando desde una terminal normal con `ssh` (todo lo del curso se puede hacer así) y avisen a un docente.

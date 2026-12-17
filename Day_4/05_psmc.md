@@ -53,6 +53,7 @@ wait
 /home/courses/student23/03psmc/psmc_plot.pl \
   -u 1.5e-8 \
   -g 25 \
+  -n 10 \
   -R \
   -p comparacion_AB_data \
   spA.psmc spB.psmc

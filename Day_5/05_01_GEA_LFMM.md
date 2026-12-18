@@ -154,7 +154,7 @@ Rscript 02_K_pca.R
 
 Abran `K_screeplot.png` y `K_pca.png`. El *screeplot* muestra el % de varianza de cada PC: K es el número de PCs **antes del codo**, donde la curva se vuelve plana (los PCs que quedan son ruido parejo). En nuestros datos, PC1 (5,5 %) y PC2 (4,4 %) se separan del resto; desde PC3 la curva casi se aplana (4,1 %, 4,0 %, 3,9 %…), así que usaremos **K = 2**.
 
-**Ojo:** el año pasado se usó K = 3 "porque hay tres localidades". K no se elige por el número de sitios de muestreo, sino por cuántos ejes de estructura muestran los genotipos. Además, en nuestro diseño la estructura genética (norte–sur) va en la misma dirección que el gradiente climático: los factores latentes que separan los grupos genéticos también "se llevan" la parte del clima que difiere entre ellos. Lo que queda para detectar asociaciones es, sobre todo, la variación ambiental **dentro** de cada grupo. Mientras más estructura le pedimos a los factores latentes, más señal ambiental se comen: es el gran dilema de los métodos GEA cuando la estructura y el ambiente están confundidos.
+**Ojo:** el K no se elige por el número de sitios de muestreo (localidades o coordenadas), sino por cuántos ejes de estructura muestran los genotipos. Además, en nuestro diseño la estructura genética (norte–sur) va en la misma dirección que el gradiente climático: los factores latentes que separan los grupos genéticos también "se llevan" la parte del clima que difiere entre ellos. Lo que queda para detectar asociaciones es, sobre todo, la variación ambiental **dentro** de cada grupo. Mientras más estructura le pedimos a los factores latentes, más señal ambiental se comen: es el gran dilema de los métodos GEA cuando la estructura y el ambiente están confundidos.
 
 ### 4. LFMM
 

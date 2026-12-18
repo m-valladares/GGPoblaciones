@@ -88,34 +88,41 @@ Generado previamente con `plink --pca`. Contiene las coordenadas `PC1`, `PC2`, `
 0  Npu_CHI_01  -0.1873  0.0285   0.0154  ...
 ```
 
----
-
 ## 4. Cómo Ejecutar el Práctico en Leftraru
 
-1. Conéctate a la carpeta de trabajo y activa el ambiente `conda`:
+1. **Crea tu propia carpeta de trabajo y copia los archivos desde `student23`:**
+
 ```bash
+mkdir -p ~/04_rda
 cd ~/04_rda
+cp /home/courses/student23/04_rda/* .
+```
+
+2. **Activa el ambiente conda compartido:**
+
+```bash
 module load miniconda3
 source $(conda info --base)/etc/profile.d/conda.sh
 conda activate /home/courses/student23/.conda/envs/rda
 ```
 
-2. Corre el script principal para los triplots (demora menos de 1 minuto):
+3. **Corre el script principal para generar los triplots comparativos (demora menos de 1 minuto):**
+
 ```bash
 time Rscript plot_rda_prda_15k.R
 ```
 
-3. Corre el script para generar la tabla de partición de varianza:
+4. **Corre el script para generar la tabla de partición de varianza:**
+
 ```bash
 time Rscript make_varpart_table.R
 ```
 
-4. Revisa los archivos generados:
+5. **Revisa los archivos generados:**
+
 ```bash
 ls -lh Figure2_RDA_vs_pRDA_Latitudinal35_Pastel.* candidate_snps_pRDA_PC1_PC2.tsv varpart_summary_15k.tsv
 ```
-
----
 
 ## 5. Script 1: Triplots Comparativos RDA vs. pRDA (`plot_rda_prda_15k.R`)
 

@@ -23,7 +23,7 @@ Al final de esta sesión tendrán:
 
 ## 1. Visualización: ¿coinciden los picos?
 
-Ya generaron un Manhattan en cada taller. Ábranlos lado a lado en VS Code:
+Ya generaron un Manhattan en cada taller. Ábranlos lado a lado en VS Code o, si se conectan por el navegador, en el explorador de archivos ("Files") del dashboard del NLHPC:
 
 ```bash
 cd ~/Day05_Seleccion/Resultados
@@ -47,7 +47,7 @@ Abran `Comparacion_metodos.png`. El fondo gris marca la parte del cromosoma dond
 
 - ¿Ven picos que superen la línea roja punteada (top 1%)? ¿Y la azul (umbral neutral, en RAiSD)?
 - En los primeros 20 Mb, ¿coinciden los picos de RAiSD, SweepFinder2 y PBS?
-- Los picos de RAiSD, ¿caen donde π es bajo? Recuerden la sección 2.5 del Taller 1.
+- Los picos de RAiSD, ¿caen donde π es bajo? Recuerden la sección 2.4 del Taller 1.
 
 ### 1.1 "Highlight": ¿cayó mi gen en un barrido?
 
@@ -175,7 +175,7 @@ bedtools intersect -u -a ../Data/CDS_genes_chr9.bed -b santiago_chr9.vcf.gz | cu
 wc -l universo_genes.txt
 ```
 
-Esta lista es larga (cientos de genes) y no cabe en la pantalla de la terminal, así que **no la copien desde ahí**: ábranla en el explorador de archivos de VS Code (carpeta `Day05_Seleccion/Resultados`), seleccionen todo con `Ctrl + A` y cópienla con `Ctrl + C`. También pueden descargarla a su computador con clic derecho → *Download*. Lo mismo sirve para cualquier lista larga.
+Esta lista es larga (cientos de genes) y no cabe en la pantalla de la terminal, así que **no la copien desde ahí**: ábranla en el explorador de archivos de VS Code o del dashboard (carpeta `Day05_Seleccion/Resultados`), seleccionen todo con `Ctrl + A` y cópienla con `Ctrl + C`. También pueden descargarla a su computador. Lo mismo sirve para cualquier lista larga.
 
 **Otras trampas:**
 - **Genes en tándem** (receptores olfativos, MHC): un solo barrido abarca varios genes vecinos de la misma familia y "cuenta" como muchos.
@@ -211,7 +211,7 @@ g:Profiler muestra dos vistas:
 - **Detailed Results:** la tabla de categorías, con su nombre, su ID y su **p ajustado** (`p_adj`, corregido por la cantidad de categorías probadas). A la derecha hay una matriz con sus genes en las columnas: una casilla de color significa que ese gen pertenece a esa categoría (el color indica el tipo de evidencia; por ejemplo, las anotaciones electrónicas, IEA, son las más débiles). Si en las opciones eligieron mostrar todos los resultados y no solo los significativos, verán categorías con `p_adj = 1.000`: tienen alguno de sus genes, pero no más de lo esperado por azar.
 - **Query Info:** cuántos de sus genes reconoció g:Profiler. Los que no reconoció quedaron fuera del análisis.
 
-**Lo más probable es que no salga nada significativo, y está bien.** Con ~100 genes de un solo cromosoma, de los cuales g:Profiler no reconoce varios, y con un universo pequeño, el análisis tiene muy poco poder. "Ninguna categoría enriquecida" es un resultado válido: dice que, con estos datos, no hay evidencia de que la selección haya actuado sobre una función en particular. Es mejor que una historia convincente construida sobre categorías que no resisten la corrección por pruebas múltiples.
+**Lo más probable es que no salga nada significativo, y está bien.** Con unas decenas de genes de un solo cromosoma, de los cuales g:Profiler no reconoce varios, y con un universo pequeño, el análisis tiene muy poco poder. "Ninguna categoría enriquecida" es un resultado válido: dice que, con estos datos, no hay evidencia de que la selección haya actuado sobre una función en particular. Es mejor que una historia convincente construida sobre categorías que no resisten la corrección por pruebas múltiples.
 
 > [!WARNING]
 > **Si usan Metascape, miren la columna `Log10(q)`, no los gráficos.** Con la misma lista de RAiSD, Metascape muestra barras, redes de términos y un módulo de proteínas que parecen un resultado, mientras g:Profiler no muestra nada. No se contradicen. En la prueba del taller:

@@ -1,4 +1,4 @@
-# Práctico: Detección de flujo génico e introgresión con Dsuite (ABBA-BABA y *f-branch*)
+# Práctico: Detección de introgresión con Dsuite (ABBA-BABA y *f-branch*)
 
 En este práctico evaluaremos formalmente la presencia de **flujo génico (introgresión)** frente a la **retención de polimorfismo ancestral (ILS, *Incomplete Lineage Sorting*)** utilizando el mismo conjunto de datos de *Nothofagus* analizado en TreeMix (~5.000 SNPs bialélicos podados por desequilibrio de ligamiento).
 

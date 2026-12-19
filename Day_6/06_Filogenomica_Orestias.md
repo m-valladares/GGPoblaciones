@@ -235,8 +235,6 @@ El trabajo corre `scripts/05_arboles_Orestias.R`, que enraíza los dos árboles,
 - `arboles_100genes.png`
 - `cuartetos_100genes.png`
 
-![Árboles de 100 genes](figuras/arboles_100genes.png)
-
 **Cómo leer la figura 1 (los dos árboles):**
 
 - **Izquierda y derecha:** el árbol de ASTRAL y el de concatenación, hechos con los mismos 100 genes y enraizados con *Odontesthes bonariensis*.
@@ -244,8 +242,6 @@ El trabajo corre `scripts/05_arboles_Orestias.R`, que enraíza los dos árboles,
 - **Números en amarillo:** para que se vean los nodos dudosos, la figura solo escribe los soportes menores a 0,95 (ASTRAL) o 95 (concatenación). **Si un nodo no tiene número, está bien apoyado.**
 - **El orden vertical no importa.** *Gambusia affinis* aparece abajo de *G. holbrooki* en un árbol y arriba en el otro, pero es la misma relación: las ramas pueden girar en cada nodo. Lo que importa es quién comparte nodo con quién.
 - **El largo de las ramas no significa nada aquí.** Se dibujaron así para que los nombres queden alineados.
-
-![Cuartetos](figuras/cuartetos_100genes.png)
 
 **Cómo leer la figura 2 (los cuartetos del paso 5):**
 

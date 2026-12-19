@@ -53,7 +53,7 @@ Es una pregunta clásica en genómica evolutiva vegetal:
 
 ---
 
-## 3. Paso a Paso en el Servidor (`rosalind` / `leftraru`)
+## 3. Paso a Paso en el Servidor (`leftraru`)
 
 ### Paso 3.1: Ubicación y activación del ambiente Conda
 Asegúrate de estar en tu directorio de trabajo y activa el ambiente `getorganelle`. Si estás en **Leftraru**, recuerda solicitar una sesión interactiva (`srun` o `salloc`) o enviar el comando mediante un script `sbatch` para no correr procesos pesados en el nodo de login.

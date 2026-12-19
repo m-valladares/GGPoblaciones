@@ -120,6 +120,19 @@ En los pasos siguientes, los bloques de código muestran lo que corre el trabajo
 
 Los archivos terminan en `.out-gb` porque salieron de Gblocks, pero son FASTA normales. El nombre de cada uno es el identificador del gen en OrthoDB.
 
+<details>
+<summary><b>¿Qué es OrthoDB?</b></summary>
+
+[OrthoDB](https://www.orthodb.org) es una base de datos de **grupos de genes ortólogos**: para miles de genomas de eucariontes, bacterias y virus, agrupa los genes que descienden de un mismo gen ancestral por especiación (Kriventseva et al. 2019).
+
+- **Es jerárquica.** Los grupos se definen a distintos niveles taxonómicos (vertebrados, peces con aletas radiadas, un orden…). Mientras más acotado el nivel, más fino es el grupo de ortólogos.
+- **De ahí salen los genes de BUSCO.** Cada set de BUSCO (por ejemplo, el de Cyprinodontiformes que usamos) es una lista de grupos de OrthoDB que, en ese linaje, están presentes en **una sola copia** en casi todas las especies.
+- **Cómo leer el nombre.** En `10500at28738`, `10500` es el número del grupo de ortólogos y `28738` es el identificador de NCBI Taxonomy del nivel donde se definió el grupo: Cyprinodontiformes.
+
+Así, `10500at28738.out-gb` es el alineamiento del grupo de ortólogos 10500 de Cyprinodontiformes, ya filtrado con Gblocks. Para comprobar a qué grupo corresponde el número del nivel, búscalo en [NCBI Taxonomy](https://www.ncbi.nlm.nih.gov/taxonomy) (por ejemplo, `28738`).
+
+</details>
+
 Ábrelos con doble clic en `~/Day06/RAXML/`, y mira la sección `=== Paso 1` del `.out`. Ahí aparece el resultado de este comando:
 
 ```bash
@@ -307,6 +320,7 @@ El trabajo corre `scripts/05_arboles_Orestias.R`, que enraíza los dos árboles,
 ## Referencias
 
 - Minh BQ, Hahn MW, Lanfear R (2020). New methods to calculate concordance factors for phylogenomic datasets. *Mol Biol Evol* 37:2727–2733. https://doi.org/10.1093/molbev/msaa106
+- Kriventseva EV et al. (2019). OrthoDB v10: sampling the diversity of animal, plant, fungal, protist, bacterial and viral genomes for evolutionary and functional annotations of orthologs. *Nucleic Acids Res* 47:D807–D811. https://doi.org/10.1093/nar/gky1053
 - Morales P et al. (2024). Genomes of the *Orestias* pupfish from the Andean Altiplano shed light on their evolutionary history and phylogenetic relationships within Cyprinodontiformes. *BMC Genomics* 25:614. https://doi.org/10.1186/s12864-024-10416-w
 - Stamatakis A (2014). RAxML version 8. *Bioinformatics* 30:1312–1313. https://doi.org/10.1093/bioinformatics/btu033
 - Warren WC et al. (2018). Clonal polymorphism and high heterozygosity in the celibate genome of the Amazon molly. *Nat Ecol Evol* 2:669–679. https://doi.org/10.1038/s41559-018-0473-y
